@@ -8,7 +8,7 @@
   String enlace = request.getContextPath() + "/" + request.getParameter("servlet") + "?pagina=";
 %>
 <div class="d-flex justify-content-end align-items-center gap-2">
-  <small class="text-muted">Página <%=pagina%> de <%=totalPaginas%></small>
-  <a class="btn btn-outline-secondary btn-sm <%=pagina <= 1 ? "disabled" : ""%>" href="<%=enlace + (pagina - 1) + filtro%>">Anterior</a>
-  <a class="btn btn-outline-secondary btn-sm <%=pagina >= totalPaginas ? "disabled" : ""%>" href="<%=enlace + (pagina + 1) + filtro%>">Siguiente</a>
+  <small class="text-body-secondary me-1">Página <%=pagina%> de <%=totalPaginas%></small>
+  <a class="btn btn-sm btn-light border <%=pagina <= 1 ? "disabled" : ""%>" href="<%=enlace + (pagina - 1) + filtro%>" aria-label="Anterior"><i class="bi bi-chevron-left"></i></a>
+  <a class="btn btn-sm btn-light border <%=pagina >= totalPaginas ? "disabled" : ""%>" href="<%=enlace + (pagina + 1) + filtro%>" aria-label="Siguiente"><i class="bi bi-chevron-right"></i></a>
 </div>

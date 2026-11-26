@@ -264,7 +264,8 @@ public class SupervisorServlet extends HttpServlet {
 
     private void volverAReportes(HttpServletRequest request, HttpServletResponse response, String error)
             throws IOException {
-        response.sendRedirect(request.getContextPath() + "/SupervisorServlet?action=reportes&error=" + error);
+        response.sendRedirect(request.getContextPath() + "/SupervisorServlet?action=reportes&tipo="
+                + Reportes.texto(request.getParameter("tipo")) + "&error=" + error);
     }
 
     private LocalDate fechaFiltro(String valor) {

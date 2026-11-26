@@ -1,19 +1,24 @@
 package com.oceanlink.daos;
 
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.SQLException;
-import javax.naming.InitialContext;
-import javax.naming.NamingException;
-import javax.sql.DataSource;
+
+// version garbiekl pc
 
 public abstract class DaoBase {
 
     public Connection getConnection() throws SQLException {
         try {
-            DataSource ds = (DataSource) new InitialContext().lookup("java:comp/env/jdbc/MyDB");
-            return ds.getConnection();
-        } catch (NamingException e) {
-            throw new SQLException("No se encontró el recurso jdbc/MyDB en Tomcat", e);
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("No se encontro el driver de MySQL", e);
         }
+
+        String url = "jdbc:mysql://localhost:3306/db_ocealink?serverTimezone=America/Lima";
+        String user = "oceanlink";
+        String pass = "oceanlink123";
+
+        return DriverManager.getConnection(url, user, pass);
     }
 }

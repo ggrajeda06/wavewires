@@ -2,280 +2,314 @@
 <%@ page import="com.oceanlink.beans.Cliente" %>
 <%@ page import="com.oceanlink.beans.Servicio" %>
 <%@ page import="com.oceanlink.util.Html" %>
+<%@ page import="com.oceanlink.util.Grafico" %>
+<%@ page import="com.oceanlink.util.Seguridad" %>
 <%@ page import="java.text.SimpleDateFormat" %>
 <%@ page import="java.util.ArrayList" %>
+<jsp:useBean id="todosClientes" type="java.util.ArrayList<com.oceanlink.beans.Cliente>" scope="request" />
 <jsp:useBean id="listaClientes" type="java.util.ArrayList<com.oceanlink.beans.Cliente>" scope="request" />
 <jsp:useBean id="listaServicios" type="java.util.ArrayList<com.oceanlink.beans.Servicio>" scope="request" />
-<%@ page import="com.oceanlink.util.Seguridad" %>
 <%
-  // solo el rol duenio ve los botones de crear, editar y borrar; el Administrador solo consulta
+  String ctx = request.getContextPath();
+  String error = request.getParameter("error");
   boolean gestiona = Seguridad.puedeGestionar(request, Seguridad.PLANIFICADOR) || Seguridad.esAdmin(request);
+  SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
+
+  // Contador
+  int activos = 0;
+  for (Cliente c : todosClientes) {
+      if ("Activo".equals(c.getEstado())) {
+          activos++;
+      }
+  }
+  int inactivos = todosClientes.size() - activos;
+  int total = todosClientes.size();
 %>
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WaveWires - Clientes Empresariales</title>
+  <title>OceanLink - Clientes</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="<%=ctx%>/css/oceanlink.css">
 </head>
-<body class="bg-light">
-
+<body>
 <div class="row g-0">
-  <jsp:include page="sidebar.jsp"/>
-
+  <jsp:include page="sidebar.jsp">
+    <jsp:param name="menu" value="Clientes"/>
+  </jsp:include>
   <main class="col p-4">
-
     <div class="d-flex justify-content-between align-items-center mb-4">
-      <div>
-        <h2 class="h3 fw-bold text-dark m-0">Clientes Empresariales</h2>
-        <small class="text-muted">Gestiona nuestros clientes</small>
-      </div>
-      <% if (gestiona) { %>
-      <button type="button" class="btn btn-dark btn-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#modalRegistrarCliente">
-        <i class="bi bi-plus-lg me-1"></i> Registrar cliente
-      </button>
-      <% } %>
+      <h1 class="h3 fw-bold mb-0">Clientes empresariales</h1>
+      <jsp:include page="/WEB-INF/views/includes/usuario_menu.jsp"/>
     </div>
 
-    <% if ("vacio".equals(request.getParameter("error"))) { %>
-    <div class="alert alert-danger">Completa la razón social y el correo.</div>
-    <% } %>
-    <% if ("largo".equals(request.getParameter("error"))) { %>
-    <div class="alert alert-danger">La razón social y el correo pueden tener como máximo 100 caracteres.</div>
-    <% } %>
-    <% if ("enUso".equals(request.getParameter("error"))) { %>
-    <div class="alert alert-danger">No se puede eliminar el cliente porque tiene solicitudes o servicios registrados.</div>
-    <% } %>
-    <% if ("ruc".equals(request.getParameter("error"))) { %>
-    <div class="alert alert-danger">El RUC debe tener 11 números.</div>
-    <% } %>
-    <% if ("correo".equals(request.getParameter("error"))) { %>
-    <div class="alert alert-danger">El correo no es válido.</div>
-    <% } %>
-    <% if ("rucRepetido".equals(request.getParameter("error"))) { %>
-    <div class="alert alert-danger">Ya existe un cliente con ese RUC.</div>
+    <%-- Errores --%>
+    <% if (error != null) { %>
+    <div class="alert alert-danger alert-dismissible d-flex align-items-center gap-2" role="alert">
+      <i class="bi bi-exclamation-circle"></i>
+      <div>
+        <% if ("vacio".equals(error)) { %>Completa la razón social y el correo.
+        <% } else if ("largo".equals(error)) { %>La razón social y el correo pueden tener como máximo 100 caracteres.
+        <% } else if ("ruc".equals(error)) { %>El RUC debe tener 11 números.
+        <% } else if ("correo".equals(error)) { %>El correo no es válido.
+        <% } else if ("rucRepetido".equals(error)) { %>Ya existe un cliente con ese RUC.
+        <% } else if ("enUso".equals(error)) { %>No se puede eliminar el cliente porque tiene solicitudes o servicios registrados.
+        <% } else { %>No se pudo completar la operación.
+        <% } %>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
     <% } %>
 
-    <div class="card shadow-sm border-0 p-3">
-
-      <form method="GET" action="<%=request.getContextPath()%>/ClienteServlet" class="row mb-3">
-        <div class="col-md-4">
-          <input type="text" name="buscar" class="form-control" placeholder="Buscar cliente, razón social o RUC..."
-                 value="<%=Html.esc(request.getParameter("buscar"))%>">
+    <%-- Contador --%>
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6 fw-semibold mb-3">Clientes</h2>
+      <div class="row align-items-center g-4">
+        <div class="col-4 col-md-2">
+          <div class="ratio ratio-1x1">
+            <div class="rounded-circle d-flex align-items-center justify-content-center"
+                 style="background: <%=Grafico.anillo(new int[]{activos, inactivos}, new String[]{"primary", "secondary"})%>">
+              <div class="bg-white rounded-circle w-75 h-75 d-flex flex-column align-items-center justify-content-center">
+                <span class="fs-2 fw-semibold lh-1"><%=total%></span><small class="text-body-secondary">clientes</small>
+              </div>
+            </div>
+          </div>
         </div>
-      </form>
+        <div class="col-8 col-md-10">
+          <div class="row g-3">
+            <div class="col-6 col-md-auto pe-md-5">
+              <div class="small text-body-secondary"><i class="bi bi-circle-fill text-primary me-1 small"></i>Activos</div>
+              <div class="fs-4 fw-semibold"><%=activos%><span class="fs-6 fw-normal text-body-secondary">/<%=total%></span></div>
+            </div>
+            <div class="col-6 col-md-auto pe-md-5">
+              <div class="small text-body-secondary"><i class="bi bi-circle-fill text-secondary me-1 small"></i>Inactivos</div>
+              <div class="fs-4 fw-semibold"><%=inactivos%><span class="fs-6 fw-normal text-body-secondary">/<%=total%></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="fw-semibold">Clientes registrados</div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <form method="get" action="<%=ctx%>/ClienteServlet" class="input-group input-group-sm" style="width: 250px;">
+            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+            <input type="search" name="buscar" class="form-control" placeholder="Buscar razón social o RUC"
+                   value="<%=Html.esc(request.getParameter("buscar"))%>">
+          </form>
+          <% if (gestiona) { %>
+          <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalRegistrarCliente">
+            <i class="bi bi-plus-lg me-1"></i>Nuevo cliente
+          </button>
+          <% } %>
+        </div>
+      </div>
 
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-3">
-          <thead class="table-light">
-          <tr>
-            <th style="width: 10%;">Identificador</th>
-            <th style="width: 18%;">Razón Social</th>
-            <th style="width: 11%;">RUC</th>
-            <th style="width: 17%;">Correo</th>
-            <th style="width: 12%;">Servicios Contratados</th>
-            <th style="width: 12%;">Fecha de cliente registrado</th>
-            <th style="width: 8%;">Estado</th>
-            <th style="width: 12%;" class="text-center">Acción</th>
-          </tr>
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Correo</th>
+              <th>Servicios</th>
+              <th>Cliente desde</th>
+              <th>Estado</th>
+              <% if (gestiona) { %><th></th><% } %>
+            </tr>
           </thead>
           <tbody>
+          <% if (listaClientes.isEmpty()) { %>
+            <tr><td colspan="6" class="text-center text-body-secondary py-4">No se encontraron clientes.</td></tr>
+          <% } %>
           <% for (Cliente c : listaClientes) {
-               String colorBadge = "bg-success-subtle text-success border border-success-subtle";
-               if (c.getEstado() != null && c.getEstado().equalsIgnoreCase("Inactivo")) {
-                   colorBadge = "bg-secondary-subtle text-secondary border border-secondary-subtle";
+               int servicios = 0;
+               for (Servicio sv : listaServicios) {
+                   if (sv.getIdCliente() == c.getIdCliente()) {
+                       servicios++;
+                   }
                }
           %>
-          <tr>
-            <td class="fw-medium"><%=c.getIdentificador()%></td>
-            <td><%=c.getRazonSocial()%></td>
-            <td><%=c.getRuc()%></td>
-            <td><%=c.getCorreo()%></td>
-            <td>
-              <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-toggle="modal" data-bs-target="#modalServicios<%=c.getIdCliente()%>">
-                Detalles
-              </button>
-            </td>
-            <td class="text-secondary"><%=c.getFechaRegistro()%></td>
-            <td>
-              <span class="badge <%=colorBadge%>"><%=c.getEstado()%></span>
-            </td>
-            <td class="text-center text-nowrap">
+            <tr>
+              <td>
+                <div class="fw-medium"><%=Html.esc(c.getRazonSocial())%></div>
+                <div class="small text-body-secondary">RUC <%=Html.esc(c.getRuc())%></div>
+              </td>
+              <td class="text-body-secondary"><%=Html.esc(c.getCorreo())%></td>
+              <td>
+                <% if (servicios > 0) { %>
+                  <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal" data-bs-target="#modalServicios<%=c.getIdCliente()%>">
+                    <%=servicios%> servicio<%=servicios != 1 ? "s" : ""%> <i class="bi bi-chevron-right small"></i>
+                  </button>
+                <% } else { %>
+                  <span class="text-body-tertiary">—</span>
+                <% } %>
+              </td>
+              <td class="text-body-secondary"><%=c.getFechaRegistro() != null ? sdf.format(c.getFechaRegistro()) : "—"%></td>
+              <td><span class="<%=Grafico.claseEstado(c.getEstado())%>"><%=c.getEstado()%></span></td>
               <% if (gestiona) { %>
-              <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalEditar<%=c.getIdCliente()%>">
-                Editar
-              </button>
-              <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalBorrar<%=c.getIdCliente()%>">
-                <i class="bi bi-trash"></i> Eliminar
-              </button>
-              <% } else { %>
-              <span class="text-muted small">Solo consulta</span>
+              <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-sm btn-light border me-1" title="Editar"
+                        data-bs-toggle="modal" data-bs-target="#modalEditar<%=c.getIdCliente()%>"><i class="bi bi-pencil"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Eliminar"
+                        data-bs-toggle="modal" data-bs-target="#modalBorrar<%=c.getIdCliente()%>"><i class="bi bi-trash3"></i></button>
+              </td>
               <% } %>
-            </td>
-          </tr>
+            </tr>
           <% } %>
           </tbody>
         </table>
       </div>
-
-    </div>
+    </div></div>
   </main>
 </div>
 
-<%
-   SimpleDateFormat sdfModal = new SimpleDateFormat("dd/MM/yyyy");
-   for (Cliente c : listaClientes) {
+<% for (Cliente c : listaClientes) {
      ArrayList<Servicio> serviciosDelCliente = new ArrayList<>();
-     if (listaServicios != null) {
-       for (Servicio sv : listaServicios) {
+     for (Servicio sv : listaServicios) {
          if (sv.getIdCliente() == c.getIdCliente()) {
-           serviciosDelCliente.add(sv);
+             serviciosDelCliente.add(sv);
          }
-       }
      }
+     if (!serviciosDelCliente.isEmpty()) {
 %>
+<%-- Servicios --%>
 <div class="modal fade" id="modalServicios<%=c.getIdCliente()%>" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-
-      <div class="modal-header border-bottom py-3 px-4">
-        <h6 class="modal-title fw-bold text-dark m-0">Servicios contratados - <%=c.getRazonSocial()%></h6>
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Servicios de <%=Html.esc(c.getRazonSocial())%></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
-
-      <div class="modal-body p-4">
-        <% if (serviciosDelCliente.isEmpty()) { %>
-          <div class="p-3 bg-light text-center rounded border text-muted small">
-            Sin servicios contratados actualmente.
-          </div>
-        <% } else { %>
-          <div class="list-group">
-            <% for (Servicio sv : serviciosDelCliente) {
-                 String cad = sv.getFechaCaducidad() != null ? sdfModal.format(sv.getFechaCaducidad()) : "-";
-                 int cap = sv.getCapacidad() != null ? sv.getCapacidad().intValue() : 0;
-                 String cod = (sv.getIdentificador() != null && !sv.getIdentificador().trim().isEmpty())
-                              ? sv.getIdentificador() : "Servicio " + sv.getIdServicio();
-                 String segTexto = sv.getIdSegmento() > 0 ? "Segmento " + sv.getIdSegmento() : "No asignado";
-            %>
-              <div class="list-group-item d-flex justify-content-between align-items-center">
-                <div>
-                  <div class="fw-semibold"><%=cod%></div>
-                  <small class="text-muted"><%=segTexto%> &bull; Vence: <%=cad%></small>
-                </div>
-                <span class="badge bg-success-subtle text-success border border-success-subtle"><%=cap%> Gbps</span>
-              </div>
-            <% } %>
-          </div>
-        <% } %>
+      <div class="modal-body">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Servicio</th>
+              <th>Segmento</th>
+              <th class="text-end">Capacidad</th>
+              <th class="text-end">Caduca</th>
+            </tr>
+          </thead>
+          <tbody>
+          <% for (Servicio sv : serviciosDelCliente) {
+               String nombreServicio = (sv.getIdentificador() != null && !sv.getIdentificador().trim().isEmpty())
+                                       ? sv.getIdentificador() : "Servicio " + sv.getIdServicio();
+          %>
+            <tr>
+              <td class="font-monospace"><%=Html.esc(nombreServicio)%></td>
+              <td class="font-monospace"><%=sv.getIdSegmento() > 0 ? "SEG-" + String.format("%03d", sv.getIdSegmento()) : "—"%></td>
+              <td class="text-end"><%=sv.getCapacidad() != null ? sv.getCapacidad().stripTrailingZeros().toPlainString() : "0"%> <small class="text-body-secondary">Gbps</small></td>
+              <td class="text-end text-body-secondary"><%=sv.getFechaCaducidad() != null ? sdf.format(sv.getFechaCaducidad()) : "—"%></td>
+            </tr>
+          <% } %>
+          </tbody>
+        </table>
       </div>
-
-      <div class="modal-footer border-top-0 pt-0 px-4 pb-4">
-        <button type="button" class="btn btn-secondary btn-sm px-4" data-bs-dismiss="modal">Cerrar</button>
-      </div>
-
-    </div>
-  </div>
-</div>
-<% } %>
-
-<% for (Cliente c : listaClientes) { %>
-<div class="modal fade" id="modalEditar<%=c.getIdCliente()%>" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-
-      <div class="modal-header border-bottom py-3 px-4">
-        <h5 class="modal-title fw-bold m-0">Editar <%=c.getIdentificador()%></h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-      </div>
-
-      <form method="POST" action="<%=request.getContextPath()%>/ClienteServlet?action=actualizar">
-        <input type="hidden" name="idCliente" value="<%=c.getIdCliente()%>">
-        <div class="modal-body p-4">
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Razón social</label>
-            <input type="text" name="razonSocial" class="form-control" maxlength="100" value="<%=Html.esc(c.getRazonSocial())%>" required>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">RUC</label>
-            <input type="text" name="ruc" class="form-control" maxlength="11" value="<%=Html.esc(c.getRuc())%>" required>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Correo de contacto</label>
-            <input type="email" name="correo" class="form-control" maxlength="100" value="<%=Html.esc(c.getCorreo())%>" required>
-          </div>
-        </div>
-
-        <div class="modal-footer border-top-0 pt-0 px-4 pb-4">
-          <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-dark px-3">Guardar cambios</button>
-        </div>
-      </form>
-
-    </div>
-  </div>
-</div>
-
-<div class="modal fade" id="modalBorrar<%=c.getIdCliente()%>" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-header border-bottom py-3 px-4">
-        <h6 class="modal-title fw-bold text-dark m-0">Eliminar cliente</h6>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-      </div>
-      <div class="modal-body p-4">
-        ¿Estás seguro de que deseas eliminar a <b><%=c.getRazonSocial()%></b>?
-      </div>
-      <div class="modal-footer border-top-0 pt-0 px-4 pb-4">
-        <button type="button" class="btn btn-primary px-3" data-bs-dismiss="modal">Cancelar</button>
-        <a href="<%=request.getContextPath()%>/ClienteServlet?action=borrar&id=<%=c.getIdCliente()%>" class="btn btn-outline-danger px-3">Sí, eliminar</a>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cerrar</button>
       </div>
     </div>
   </div>
 </div>
-<% } %>
+<%   }
+   } %>
 
+<% if (gestiona) { %>
+<%-- Nuevo --%>
 <div class="modal fade" id="modalRegistrarCliente" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-
-      <div class="modal-header border-bottom py-3 px-4">
-        <h5 class="modal-title fw-bold m-0">Registrar Cliente</h5>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Nuevo cliente</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
-
-      <form method="POST" action="<%=request.getContextPath()%>/ClienteServlet?action=crear">
-        <div class="modal-body p-4">
-          <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">Datos</h6>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Razón social</label>
-            <input type="text" name="razonSocial" class="form-control" maxlength="100" placeholder="Escribe el nombre de la empresa" required>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">RUC</label>
-            <input type="text" name="ruc" class="form-control" maxlength="11" placeholder="11 números" required>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Correo de contacto</label>
-            <input type="email" name="correo" class="form-control" maxlength="100" placeholder="contacto@empresa.pe" required>
+      <form method="POST" action="<%=ctx%>/ClienteServlet?action=crear">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Razón social</label>
+              <input type="text" name="razonSocial" class="form-control" maxlength="100" placeholder="Ej. Andes Telecom S.A.C." required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">RUC</label>
+              <input type="text" name="ruc" class="form-control" maxlength="11" placeholder="11 números" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Correo</label>
+              <input type="email" name="correo" class="form-control" maxlength="100" placeholder="contacto@empresa.pe" required>
+            </div>
           </div>
         </div>
-
-        <div class="modal-footer border-top-0 pt-0 px-4 pb-4">
-          <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-dark px-3">Guardar cliente</button>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Registrar</button>
         </div>
       </form>
-
     </div>
   </div>
 </div>
+
+<% for (Cliente c : listaClientes) { %>
+<%-- Editar --%>
+<div class="modal fade" id="modalEditar<%=c.getIdCliente()%>" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Editar <%=Html.esc(c.getIdentificador())%></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <form method="POST" action="<%=ctx%>/ClienteServlet?action=actualizar">
+        <input type="hidden" name="idCliente" value="<%=c.getIdCliente()%>">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Razón social</label>
+              <input type="text" name="razonSocial" class="form-control" maxlength="100" value="<%=Html.esc(c.getRazonSocial())%>" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">RUC</label>
+              <input type="text" name="ruc" class="form-control" maxlength="11" value="<%=Html.esc(c.getRuc())%>" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Correo</label>
+              <input type="email" name="correo" class="form-control" maxlength="100" value="<%=Html.esc(c.getCorreo())%>" required>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<%-- Eliminar --%>
+<div class="modal fade" id="modalBorrar<%=c.getIdCliente()%>" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Eliminar cliente</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        ¿Seguro que deseas eliminar a <b><%=Html.esc(c.getRazonSocial())%></b>?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+        <a href="<%=ctx%>/ClienteServlet?action=borrar&id=<%=c.getIdCliente()%>" class="btn btn-danger">Sí, eliminar</a>
+      </div>
+    </div>
+  </div>
+</div>
+<% } %>
+<% } %>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>

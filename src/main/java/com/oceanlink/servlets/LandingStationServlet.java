@@ -37,23 +37,10 @@ public class LandingStationServlet extends HttpServlet {
             case "lista":
                 ArrayList<LandingStation> listaLandings = landingStationDao.listarLandingStations();
                 request.setAttribute("lista", listaLandings);
+
+                request.setAttribute("listaSegmentos", segmentoDao.listarSegmentos());
                 view = request.getRequestDispatcher("/WEB-INF/views/Administrador/admin_landings.jsp");
                 view.forward(request, response);
-                break;
-            case "formCrear":
-                view = request.getRequestDispatcher("/WEB-INF/views/Administrador/admin_landing_form.jsp");
-                view.forward(request, response);
-                break;
-            case "editar":
-                int idLanding = numero(request.getParameter("id"));
-                LandingStation landing = landingStationDao.obtenerLandingStation(idLanding);
-                if (landing == null) {
-                    response.sendRedirect(request.getContextPath() + "/LandingStationServlet");
-                } else {
-                    request.setAttribute("landing", landing);
-                    view = request.getRequestDispatcher("/WEB-INF/views/Administrador/admin_landing_editar.jsp");
-                    view.forward(request, response);
-                }
                 break;
             case "verSegmentos":
                 int idVer = numero(request.getParameter("id"));
@@ -117,7 +104,7 @@ public class LandingStationServlet extends HttpServlet {
                     error = "nombreRepetido";
                 }
                 if (error != null) {
-                    response.sendRedirect(request.getContextPath() + "/LandingStationServlet?action=formCrear&error=" + error);
+                    response.sendRedirect(request.getContextPath() + "/LandingStationServlet?error=" + error);
                     break;
                 }
                 landingStationDao.crearLandingStation(nombre, pais, ciudad);
@@ -133,7 +120,7 @@ public class LandingStationServlet extends HttpServlet {
                     error = "nombreRepetido";
                 }
                 if (error != null) {
-                    response.sendRedirect(request.getContextPath() + "/LandingStationServlet?action=editar&id=" + idLanding + "&error=" + error);
+                    response.sendRedirect(request.getContextPath() + "/LandingStationServlet?error=" + error);
                     break;
                 }
                 landingStationDao.actualizarLandingStation(idLanding, nombre, pais, ciudad);

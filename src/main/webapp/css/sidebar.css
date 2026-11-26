@@ -27,26 +27,27 @@
 }
 
 .sidebar-link:hover {
-    background-color: #0d6efd;
+    background-color: rgba(255, 255, 255, 0.08);
     color: #ffffff !important;
     transform: translateX(3px);
-    font-weight: 500;
 }
 
+.sidebar-link.active {
+    background-color: var(--bs-primary);
+    color: #ffffff !important;
+    font-weight: 500;
+}
 
 .sidebar-link-danger:hover {
     background-color: rgb(236 4 28 / 0.85);
     color: #f8d7da !important;
 }
-/* en pantallas medianas el contenido se iba debajo del menu y la vista parecia vacia */
 @media (min-width: 768px) {
     .sidebar-custom + main {
         min-width: 0;
     }
 }
 
-/* celular: el menu pasa arriba a todo el ancho y sus links se deslizan de lado;
-   el contenido queda debajo usando toda la pantalla */
 @media (max-width: 767.98px) {
     .sidebar-custom {
         width: 100%;
@@ -72,7 +73,6 @@
         width: 100%;
         padding: 1rem !important;
     }
-    /* tablas anchas: se deslizan de lado dentro de su tarjeta en vez de romper la pantalla */
     .sidebar-custom + main table {
         display: block;
         overflow-x: auto;

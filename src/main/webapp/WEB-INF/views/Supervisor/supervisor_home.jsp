@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="java.util.LinkedHashMap" %>
+<%@ page import="com.oceanlink.util.Grafico" %>
 <jsp:useBean id="filasSegmentos" type="java.util.ArrayList<java.util.LinkedHashMap<java.lang.String, java.lang.String>>" scope="request" />
 <jsp:useBean id="filasIncidencias" type="java.util.ArrayList<java.util.LinkedHashMap<java.lang.String, java.lang.String>>" scope="request" />
 <jsp:useBean id="filasMantenimientos" type="java.util.ArrayList<java.util.LinkedHashMap<java.lang.String, java.lang.String>>" scope="request" />
@@ -21,31 +22,7 @@
         } else if (valor >= 80) {
             return "bg-warning";
         }
-        return "bg-secondary";
-    }
-
-    private String colorSeveridad(String severidad) {
-        switch (severidad) {
-            case "Crítica":
-                return "text-bg-danger";
-            case "Alta":
-                return "text-bg-warning";
-            case "Media":
-                return "text-bg-info";
-            default:
-                return "text-bg-secondary";
-        }
-    }
-
-    private String colorMantenimiento(String estado) {
-        switch (estado) {
-            case "Activo":
-                return "text-bg-primary";
-            case "Finalizado":
-                return "text-bg-success";
-            default:
-                return "text-bg-secondary";
-        }
+        return "bg-primary";
     }
 %>
 <!DOCTYPE html>
@@ -55,42 +32,61 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>OceanLink</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="<%=request.getContextPath()%>/css/oceanlink.css">
 </head>
-<body class="bg-light">
-<div class="d-flex flex-column flex-md-row min-vh-100">
-    <jsp:include page="sidebarSupervisor.jsp"/>
-    <main class="supervisor-main flex-grow-1 p-3 p-lg-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<body>
+<div class="row g-0">
+    <jsp:include page="sidebarSupervisor.jsp">
+        <jsp:param name="menu" value="Estado general de la red"/>
+    </jsp:include>
+    <main class="col p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
             <h1 class="h3 fw-bold mb-0">Estado general de la red</h1>
+            <jsp:include page="/WEB-INF/views/includes/usuario_menu.jsp"/>
         </div>
-        <section class="card shadow-sm mb-4" aria-labelledby="tituloIndicadores">
-            <div class="card-body p-3 p-lg-4">
-                <h2 class="h5 mb-3" id="tituloIndicadores">Indicadores de la red</h2>
-                <div class="row g-3">
-                    <div class="col-6 col-lg-4 col-xxl-2"><div class="border rounded p-3 h-100"><span class="text-secondary small">Utilización de la red</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("utilizacionRed")%></p></div></div>
-                    <div class="col-6 col-lg-4 col-xxl-2"><div class="border rounded p-3 h-100"><span class="text-secondary small">Segmentos operativos</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("segmentosOperativos")%></p></div></div>
-                    <div class="col-6 col-lg-4 col-xxl-2"><div class="border rounded p-3 h-100"><span class="text-secondary small">Segmentos no operativos</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("segmentosNoOperativos")%></p><span class="text-secondary small">Degradados, en mantenimiento o fuera de servicio</span></div></div>
-                    <div class="col-6 col-lg-4 col-xxl-2"><div class="border rounded p-3 h-100"><span class="text-secondary small">Incidencias activas</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("incidenciasActivas")%></p></div></div>
-                    <div class="col-6 col-lg-4 col-xxl-2"><div class="border rounded p-3 h-100"><span class="text-secondary small">Servicios afectados</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("serviciosAfectados")%></p><span class="text-secondary small"><%=request.getAttribute("clientesAfectados")%> clientes afectados</span></div></div>
-                    <div class="col-6 col-lg-4 col-xxl-2"><div class="border rounded p-3 h-100"><span class="text-secondary small">Mantenimientos programados</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("mantenimientosProgramados")%></p></div></div>
-                </div>
+        <%-- Contador --%>
+        <%
+            int noOperativos = (Integer) request.getAttribute("segmentosNoOperativos");
+            int incActivas = (Integer) request.getAttribute("incidenciasActivas");
+            int servAfectados = (Integer) request.getAttribute("serviciosAfectados");
+            String[][] kpis = {
+                {"bi-speedometer2", "primary", String.valueOf(request.getAttribute("utilizacionRed")), "Utilización de la red"},
+                {"bi-check-circle", "success", String.valueOf(request.getAttribute("segmentosOperativos")), "Segmentos operativos"},
+                {"bi-exclamation-octagon", noOperativos > 0 ? "warning" : "secondary", String.valueOf(noOperativos), "Segmentos no operativos"},
+                {"bi-exclamation-triangle", incActivas > 0 ? "warning" : "secondary", String.valueOf(incActivas), "Incidencias activas"},
+                {"bi-hdd-rack", servAfectados > 0 ? "warning" : "secondary", String.valueOf(servAfectados), "Servicios afectados · " + request.getAttribute("clientesAfectados") + " clientes"},
+                {"bi-tools", "info", String.valueOf(request.getAttribute("mantenimientosProgramados")), "Mantenimientos programados"}
+            };
+        %>
+        <div class="row g-3 mb-4">
+            <% for (String[] k : kpis) { %>
+            <div class="col-6 col-lg-4">
+                <div class="card h-100"><div class="card-body d-flex align-items-center gap-3">
+                    <span class="rounded-circle bg-<%=k[1]%>-subtle text-<%=k[1]%>-emphasis d-inline-flex align-items-center justify-content-center p-3"><i class="bi <%=k[0]%> fs-4 lh-1"></i></span>
+                    <div>
+                        <div class="fs-2 fw-semibold lh-1"><%=k[2]%></div>
+                        <div class="small text-body-secondary mt-1"><%=k[3]%></div>
+                    </div>
+                </div></div>
             </div>
-        </section>
-        <section class="card shadow-sm mb-4" aria-labelledby="tituloCapacidad">
+            <% } %>
+        </div>
+        <section class="card mb-4" aria-labelledby="tituloCapacidad">
             <div class="card-body p-3 p-lg-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                    <h2 class="h5 mb-0" id="tituloCapacidad">Capacidad de la red</h2><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalCapacidad">Más detalles</button>
+                    <h2 class="h6 fw-semibold mb-0" id="tituloCapacidad">Capacidad de la red</h2><button type="button" class="btn btn-light border btn-sm" data-bs-toggle="modal" data-bs-target="#modalCapacidad">Más detalles</button>
                 </div>
                 <div class="row g-3 mb-4">
-                    <div class="col-12 col-sm-6 col-xl-3"><div class="border rounded p-3 h-100"><span class="text-secondary small">Capacidad total</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("capTotal")%></p></div></div>
-                    <div class="col-12 col-sm-6 col-xl-3"><div class="border rounded p-3 h-100"><span class="text-secondary small">Capacidad en uso</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("capUsada")%></p></div></div>
-                    <div class="col-12 col-sm-6 col-xl-3"><div class="border rounded p-3 h-100"><span class="text-secondary small">Capacidad reservada</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("capReservada")%></p></div></div>
-                    <div class="col-12 col-sm-6 col-xl-3"><div class="border rounded p-3 h-100"><span class="text-secondary small">Capacidad disponible</span><p class="fs-5 fw-semibold mb-0 mt-2"><%=request.getAttribute("capDisponible")%></p></div></div>
+                    <div class="col-12 col-sm-6 col-xl-3"><div class="border rounded p-3 h-100"><span class="text-body-secondary small">Capacidad total</span><p class="fs-4 fw-semibold mb-0 mt-2"><%=request.getAttribute("capTotal")%></p></div></div>
+                    <div class="col-12 col-sm-6 col-xl-3"><div class="border rounded p-3 h-100"><span class="text-body-secondary small"><i class="bi bi-square-fill text-primary me-1"></i>Capacidad en uso</span><p class="fs-4 fw-semibold mb-0 mt-2"><%=request.getAttribute("capUsada")%></p></div></div>
+                    <div class="col-12 col-sm-6 col-xl-3"><div class="border rounded p-3 h-100"><span class="text-body-secondary small"><i class="bi bi-square-fill text-info me-1"></i>Capacidad reservada</span><p class="fs-4 fw-semibold mb-0 mt-2"><%=request.getAttribute("capReservada")%></p></div></div>
+                    <div class="col-12 col-sm-6 col-xl-3"><div class="border rounded p-3 h-100"><span class="text-body-secondary small"><i class="bi bi-square-fill text-body-tertiary me-1"></i>Capacidad disponible</span><p class="fs-4 fw-semibold mb-0 mt-2"><%=request.getAttribute("capDisponible")%></p></div></div>
                 </div>
                 <div class="border rounded p-3">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         <h3 class="h6 mb-0">Más utilizados</h3>
-                        <span class="small text-secondary"><%=request.getAttribute("segmentosAltaUtilizacion")%> con utilización alta o crítica</span>
+                        <span class="small text-body-secondary"><%=request.getAttribute("segmentosAltaUtilizacion")%> con utilización alta o crítica</span>
                     </div>
                     <div class="row g-3">
                         <% for (int i = 0; i < filasSegmentos.size() && i < 6; i++) {
@@ -108,23 +104,23 @@
         </section>
         <div class="row g-4">
             <div class="col-12 col-xl-6">
-                <section class="card shadow-sm h-100" aria-labelledby="tituloIncidencias">
+                <section class="card h-100" aria-labelledby="tituloIncidencias">
                     <div class="card-body">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><h2 class="h5 mb-0" id="tituloIncidencias">Incidencias activas</h2><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalIncidencias">Más detalles</button></div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><h2 class="h6 fw-semibold mb-0" id="tituloIncidencias">Incidencias activas</h2><button type="button" class="btn btn-light border btn-sm" data-bs-toggle="modal" data-bs-target="#modalIncidencias">Más detalles</button></div>
                         <div class="table-responsive" tabindex="0" role="region" aria-label="Listado de incidencias">
                             <table class="table table-hover align-middle mb-0">
-                                <thead class="table-light"><tr><th scope="col">ID de incidencia</th><th scope="col">Segmentos</th><th scope="col">Estado</th><th scope="col">Severidad</th></tr></thead>
+                                <thead><tr><th scope="col">ID de incidencia</th><th scope="col">Segmentos</th><th scope="col">Estado</th><th scope="col">Severidad</th></tr></thead>
                                 <tbody>
                                 <% for (LinkedHashMap<String, String> inc : filasIncidencias) { %>
                                 <tr>
                                     <th scope="row" class="fw-normal"><%=esc(inc.get("Incidencia"))%></th>
                                     <td><%=esc(inc.get("Segmentos afectados"))%></td>
-                                    <td><%=esc(inc.get("Estado"))%></td>
-                                    <td><span class="badge <%=colorSeveridad(inc.get("Severidad"))%>"><%=esc(inc.get("Severidad"))%></span></td>
+                                    <td><span class="<%=Grafico.claseEstado(inc.get("Estado"))%>"><%=esc(inc.get("Estado"))%></span></td>
+                                    <td><span class="<%=Grafico.claseSeveridad(inc.get("Severidad"))%>"><%=esc(inc.get("Severidad"))%></span></td>
                                 </tr>
                                 <% } %>
                                 <% if (filasIncidencias.isEmpty()) { %>
-                                <tr><td colspan="4" class="text-secondary">No hay incidencias activas.</td></tr>
+                                <tr><td colspan="4" class="text-center text-body-secondary py-4">No hay incidencias activas.</td></tr>
                                 <% } %>
                                 </tbody>
                             </table>
@@ -133,12 +129,12 @@
                 </section>
             </div>
             <div class="col-12 col-xl-6">
-                <section class="card shadow-sm h-100" aria-labelledby="tituloMantenimientos">
+                <section class="card h-100" aria-labelledby="tituloMantenimientos">
                     <div class="card-body">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><h2 class="h5 mb-0" id="tituloMantenimientos">Mantenimientos programados</h2><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalMantenimientos">Más detalles</button></div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><h2 class="h6 fw-semibold mb-0" id="tituloMantenimientos">Mantenimientos programados</h2><button type="button" class="btn btn-light border btn-sm" data-bs-toggle="modal" data-bs-target="#modalMantenimientos">Más detalles</button></div>
                         <div class="table-responsive" tabindex="0" role="region" aria-label="Listado de mantenimientos">
                             <table class="table table-hover align-middle mb-0">
-                                <thead class="table-light"><tr><th scope="col">ID de mantenimiento</th><th scope="col">Infraestructura</th><th scope="col">Tipo</th><th scope="col">Fecha</th></tr></thead>
+                                <thead><tr><th scope="col">ID de mantenimiento</th><th scope="col">Infraestructura</th><th scope="col">Tipo</th><th scope="col">Fecha</th></tr></thead>
                                 <tbody>
                                 <% int pendientes = 0;
                                    for (LinkedHashMap<String, String> m : filasMantenimientos) {
@@ -154,7 +150,7 @@
                                 </tr>
                                 <% } %>
                                 <% if (pendientes == 0) { %>
-                                <tr><td colspan="4" class="text-secondary">No hay mantenimientos programados.</td></tr>
+                                <tr><td colspan="4" class="text-center text-body-secondary py-4">No hay mantenimientos programados.</td></tr>
                                 <% } %>
                                 </tbody>
                             </table>
@@ -163,13 +159,12 @@
                 </section>
             </div>
         </div>
-        <section class="card shadow-sm mt-4" aria-labelledby="tituloCapacidadClientes">
+        <section class="card mt-4" aria-labelledby="tituloCapacidadClientes">
             <div class="card-body">
-                <h2 class="h5 mb-3" id="tituloCapacidadClientes">Capacidad contratada por cliente</h2>
-                <p class="small text-secondary">Solo cuenta los servicios vigentes (los que todavía no caducan).</p>
+                <h2 class="h6 fw-semibold mb-3" id="tituloCapacidadClientes">Capacidad contratada por cliente</h2>
                 <div class="table-responsive" tabindex="0" role="region" aria-label="Capacidad contratada por cliente">
                     <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light"><tr><th scope="col">Cliente</th><th scope="col">Servicios vigentes</th><th scope="col">Capacidad contratada</th></tr></thead>
+                        <thead><tr><th scope="col">Cliente</th><th scope="col">Servicios vigentes</th><th scope="col">Capacidad contratada</th></tr></thead>
                         <tbody>
                         <% for (LinkedHashMap<String, String> c : filasCapacidadClientes) { %>
                         <tr>
@@ -179,7 +174,7 @@
                         </tr>
                         <% } %>
                         <% if (filasCapacidadClientes.isEmpty()) { %>
-                        <tr><td colspan="3" class="text-secondary">No hay clientes registrados.</td></tr>
+                        <tr><td colspan="3" class="text-center text-body-secondary py-4">No hay clientes registrados.</td></tr>
                         <% } %>
                         </tbody>
                     </table>
@@ -194,10 +189,9 @@
         <div class="modal-content">
             <div class="modal-header"><h2 class="modal-title fs-5" id="modalCapacidadTitulo">Capacidad por segmento</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
             <div class="modal-body">
-                <p class="small text-secondary">La capacidad disponible descuenta el uso y la reserva de cada segmento.</p>
                 <div class="table-responsive" tabindex="0" role="region" aria-label="Capacidad por segmento">
                     <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light"><tr><th scope="col">Segmento</th><th scope="col">Ruta</th><th scope="col">Total</th><th scope="col">En uso</th><th scope="col">Reservada</th><th scope="col">Disponible</th><th scope="col">Estado</th><th scope="col">Utilización</th></tr></thead>
+                        <thead><tr><th scope="col">Segmento</th><th scope="col">Ruta</th><th scope="col">Total</th><th scope="col">En uso</th><th scope="col">Reservada</th><th scope="col">Disponible</th><th scope="col">Estado</th><th scope="col">Utilización</th></tr></thead>
                         <tbody>
                         <% for (LinkedHashMap<String, String> s : filasSegmentos) { %>
                         <tr>
@@ -220,7 +214,7 @@
                     </table>
                 </div>
             </div>
-            <div class="modal-footer"><a class="btn btn-outline-dark" href="<%=request.getContextPath()%>/SupervisorServlet?action=reportes">Reportar</a></div>
+            <div class="modal-footer"><a class="btn btn-primary" href="<%=request.getContextPath()%>/SupervisorServlet?action=reportes"><i class="bi bi-file-earmark-text me-1"></i>Reportar</a></div>
         </div>
     </div>
 </div>
@@ -232,7 +226,7 @@
             <div class="modal-body">
                 <div class="table-responsive" tabindex="0" role="region" aria-label="Listado de incidencias">
                     <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light"><tr><th scope="col">ID de incidencia</th><th scope="col">Landings afectadas</th><th scope="col">Observaciones</th><th scope="col">Segmentos afectados</th><th scope="col">Estado</th><th scope="col">Severidad</th><th scope="col">Servicios afectados</th><th scope="col">Clientes afectados</th><th scope="col">Detectado</th></tr></thead>
+                        <thead><tr><th scope="col">ID de incidencia</th><th scope="col">Landings afectadas</th><th scope="col">Observaciones</th><th scope="col">Segmentos afectados</th><th scope="col">Estado</th><th scope="col">Severidad</th><th scope="col">Servicios afectados</th><th scope="col">Clientes afectados</th><th scope="col">Detectado</th></tr></thead>
                         <tbody>
                         <% for (LinkedHashMap<String, String> inc : filasIncidencias) { %>
                         <tr>
@@ -240,21 +234,21 @@
                             <td><%=esc(inc.get("Landings afectadas"))%></td>
                             <td><details><summary class="text-decoration-underline">Descripción</summary><div class="bg-light border rounded p-2 mt-2"><%=esc(inc.get("Observaciones"))%></div></details></td>
                             <td><%=esc(inc.get("Segmentos afectados"))%></td>
-                            <td><span class="badge text-bg-secondary"><%=esc(inc.get("Estado"))%></span></td>
-                            <td><span class="badge <%=colorSeveridad(inc.get("Severidad"))%>"><%=esc(inc.get("Severidad"))%></span></td>
+                            <td><span class="<%=Grafico.claseEstado(inc.get("Estado"))%>"><%=esc(inc.get("Estado"))%></span></td>
+                            <td><span class="<%=Grafico.claseSeveridad(inc.get("Severidad"))%>"><%=esc(inc.get("Severidad"))%></span></td>
                             <td><%=esc(inc.get("Servicios afectados"))%></td>
                             <td><details><summary class="text-decoration-underline">Clientes</summary><div class="bg-light border rounded p-2 mt-2"><%=esc(inc.get("Clientes afectados"))%></div></details></td>
                             <td><%=esc(inc.get("Detectado"))%></td>
                         </tr>
                         <% } %>
                         <% if (filasIncidencias.isEmpty()) { %>
-                        <tr><td colspan="9" class="text-secondary">No hay incidencias activas.</td></tr>
+                        <tr><td colspan="9" class="text-center text-body-secondary py-4">No hay incidencias activas.</td></tr>
                         <% } %>
                         </tbody>
                     </table>
                 </div>
             </div>
-            <div class="modal-footer"><a class="btn btn-outline-dark" href="<%=request.getContextPath()%>/SupervisorServlet?action=reportes">Reportar</a></div>
+            <div class="modal-footer"><a class="btn btn-primary" href="<%=request.getContextPath()%>/SupervisorServlet?action=reportes"><i class="bi bi-file-earmark-text me-1"></i>Reportar</a></div>
         </div>
     </div>
 </div>
@@ -266,7 +260,7 @@
             <div class="modal-body">
                 <div class="table-responsive" tabindex="0" role="region" aria-label="Listado de mantenimientos">
                     <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light"><tr><th scope="col">ID de mantenimiento</th><th scope="col">Infraestructura</th><th scope="col">Servicios afectados</th><th scope="col">Tipo</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col">Ubicación</th><th scope="col">Información</th></tr></thead>
+                        <thead><tr><th scope="col">ID de mantenimiento</th><th scope="col">Infraestructura</th><th scope="col">Servicios afectados</th><th scope="col">Tipo</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col">Ubicación</th><th scope="col">Información</th></tr></thead>
                         <tbody>
                         <% for (LinkedHashMap<String, String> m : filasMantenimientos) { %>
                         <tr>
@@ -274,7 +268,7 @@
                             <td><%=esc(m.get("Infraestructura"))%></td>
                             <td><%=esc(m.get("Servicios afectados"))%></td>
                             <td><%=esc(m.get("Tipo"))%></td>
-                            <td><span class="badge <%=colorMantenimiento(m.get("Estado"))%>"><%=esc(m.get("Estado"))%></span></td>
+                            <td><span class="<%=Grafico.claseEstado(m.get("Estado"))%>"><%=esc(m.get("Estado"))%></span></td>
                             <td><%=esc(m.get("Fecha"))%></td>
                             <td><%=esc(m.get("Ubicación"))%></td>
                             <td>
@@ -288,13 +282,13 @@
                         </tr>
                         <% } %>
                         <% if (filasMantenimientos.isEmpty()) { %>
-                        <tr><td colspan="8" class="text-secondary">No hay mantenimientos registrados.</td></tr>
+                        <tr><td colspan="8" class="text-center text-body-secondary py-4">No hay mantenimientos registrados.</td></tr>
                         <% } %>
                         </tbody>
                     </table>
                 </div>
             </div>
-            <div class="modal-footer"><a class="btn btn-outline-dark" href="<%=request.getContextPath()%>/SupervisorServlet?action=reportes">Reportar</a></div>
+            <div class="modal-footer"><a class="btn btn-primary" href="<%=request.getContextPath()%>/SupervisorServlet?action=reportes"><i class="bi bi-file-earmark-text me-1"></i>Reportar</a></div>
         </div>
     </div>
 </div>
@@ -315,7 +309,7 @@
                 </dl>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalMantenimientos">Cerrar</button>
+                <button type="button" class="btn btn-light border" data-bs-toggle="modal" data-bs-target="#modalMantenimientos">Cerrar</button>
             </div>
         </div>
     </div>

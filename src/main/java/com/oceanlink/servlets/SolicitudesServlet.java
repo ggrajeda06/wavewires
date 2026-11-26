@@ -42,7 +42,9 @@ public class SolicitudesServlet extends HttpServlet {
         switch (action) {
             case "lista":
                 ArrayList<Cliente> clientes = clienteDao.listarClientes();
-                request.setAttribute("listaSolicitudes", filtrar(solicitudesDao.listarSolicitudes(), clientes, request.getParameter("buscar")));
+                ArrayList<Solicitudes> todas = solicitudesDao.listarSolicitudes();
+                request.setAttribute("todasSolicitudes", todas);
+                request.setAttribute("listaSolicitudes", filtrar(todas, clientes, request.getParameter("buscar")));
                 request.setAttribute("listaClientes", clientes);
                 request.setAttribute("listaSegmentos", segmentoDao.listarSegmentos());
                 view = request.getRequestDispatcher("/WEB-INF/views/CapacityPlanner/solicitudes.jsp");

@@ -2,25 +2,31 @@
 <%@ page import="com.oceanlink.beans.Segmento" %>
 <%@ page import="com.oceanlink.beans.Incidencia" %>
 <%@ page import="com.oceanlink.beans.Servicio" %>
+<%@ page import="com.oceanlink.util.Html" %>
+<%@ page import="com.oceanlink.util.Grafico" %>
 <jsp:useBean id="listaSegmentos" type="java.util.ArrayList<com.oceanlink.beans.Segmento>" scope="request" />
 <jsp:useBean id="listaActivas" type="java.util.ArrayList<com.oceanlink.beans.Incidencia>" scope="request" />
 <jsp:useBean id="listaServicios" type="java.util.ArrayList<com.oceanlink.beans.Servicio>" scope="request" />
 <%
-    int operativos = 0;
-    int degradados = 0;
-    int fueraDeServicio = 0;
-    int enMantenimiento = 0;
-    for (Segmento s : listaSegmentos) {
-        if (s.getEstado().equals("Operativo")) {
-            operativos++;
-        } else if (s.getEstado().equals("Degradado")) {
-            degradados++;
-        } else if (s.getEstado().equals("Fuera de servicio")) {
-            fueraDeServicio++;
-        } else {
-            enMantenimiento++;
-        }
-    }
+  String ctx = request.getContextPath();
+
+  // Contador
+  int operativos = 0;
+  int degradados = 0;
+  int fueraDeServicio = 0;
+  int enMantenimiento = 0;
+  for (Segmento s : listaSegmentos) {
+      if (s.getEstado().equals("Operativo")) {
+          operativos++;
+      } else if (s.getEstado().equals("Degradado")) {
+          degradados++;
+      } else if (s.getEstado().equals("Fuera de servicio")) {
+          fueraDeServicio++;
+      } else {
+          enMantenimiento++;
+      }
+  }
+  int total = listaSegmentos.size();
 %>
 <!DOCTYPE html>
 <html lang="es">
@@ -30,127 +36,131 @@
   <title>OceanLink - Estado de la red</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="<%=ctx%>/css/oceanlink.css">
 </head>
 <body>
 <div class="row g-0">
-  <jsp:include page="/WEB-INF/views/NetworkOperator/sidebar.jsp"/>
-  <main class="col p-4 bg-light">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-          <h3 class="fw-bold m-0">Estado de la red</h3>
-          <!-- recarga la misma vista: al leer, SegmentoDao.recalcularEstados() toma las fallas que entraron por SQL -->
-          <a href="<%=request.getContextPath()%>/IncidenciaServlet?action=estadoRed" class="btn btn-outline-secondary">Actualizar</a>
-        </div>
-
-    <div class="row g-2 mb-3">
-      <div class="col-md-3">
-        <div class="card p-3 shadow-sm border-0">
-          <small class="text-muted">Operativos</small>
-          <div class="fs-4 fw-semibold text-success"><%= operativos %></div>
-        </div>
-      </div>
-      <div class="col-md-3">
-        <div class="card p-3 shadow-sm border-0">
-          <small class="text-muted">Degradados</small>
-          <div class="fs-4 fw-semibold text-warning"><%= degradados %></div>
-        </div>
-      </div>
-      <div class="col-md-3">
-        <div class="card p-3 shadow-sm border-0">
-          <small class="text-muted">Fuera de servicio</small>
-          <div class="fs-4 fw-semibold text-danger"><%= fueraDeServicio %></div>
-        </div>
-      </div>
-      <div class="col-md-3">
-        <div class="card p-3 shadow-sm border-0">
-          <small class="text-muted">En mantenimiento</small>
-          <div class="fs-4 fw-semibold text-info"><%= enMantenimiento %></div>
-        </div>
-      </div>
+  <jsp:include page="/WEB-INF/views/NetworkOperator/sidebar.jsp">
+    <jsp:param name="menu" value="Estado de la red"/>
+  </jsp:include>
+  <main class="col p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h1 class="h3 fw-bold mb-0">Estado de la red</h1>
+      <jsp:include page="/WEB-INF/views/includes/usuario_menu.jsp"/>
     </div>
 
-    <div class="card shadow-sm border-0">
-      <div class="card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light border-bottom">
-              <tr>
-                <th class="ps-4">Segmento</th>
-                <th>Origen</th>
-                <th>Destino</th>
-                <th>Estado</th>
-                <th>Servicios caídos</th>
-                <th>Disponible</th>
-                <th>Ocupación</th>
-                <th>Incidencias activas</th>
-                <th class="text-end pe-4">Acción</th>
-              </tr>
-            </thead>
-            <tbody>
-              <% for (Segmento s : listaSegmentos) {
-                   double total = s.getCapacidadTotal().doubleValue();
-                   double usada = s.getCapacidadUsada().doubleValue();
-                   double reservada = s.getCapacidadReservada().doubleValue();
-                   double disponible = total - usada - reservada;
-                   double porcentaje = total > 0 ? (usada + reservada) * 100 / total : 0;
-
-                   String nivel = "Normal";
-                   String colorNivel = "bg-success";
-                   if (porcentaje > 95) {
-                       nivel = "Crítica";
-                       colorNivel = "bg-danger";
-                   } else if (porcentaje >= 80) {
-                       nivel = "Alta";
-                       colorNivel = "bg-warning text-dark";
-                   }
-
-                   String colorEstado = "bg-success";
-                   if (s.getEstado().equals("Degradado")) {
-                       colorEstado = "bg-warning text-dark";
-                   } else if (s.getEstado().equals("Fuera de servicio")) {
-                       colorEstado = "bg-danger";
-                   } else if (s.getEstado().equals("En mantenimiento")) {
-                       colorEstado = "bg-info text-dark";
-                   }
-
-                   // servicios vigentes del segmento y cuantos de ellos estan caidos
-                   int vigentes = 0;
-                   int caidos = 0;
-                   for (Servicio sv : listaServicios) {
-                       if (sv.getIdSegmento() == s.getIdSegmento() && sv.isVigente()) {
-                           vigentes++;
-                           if (sv.getEstado().equals("Caído")) {
-                               caidos++;
-                           }
-                       }
-                   }
-
-                   int incidenciasSegmento = 0;
-                   for (Incidencia inc : listaActivas) {
-                       if (inc.getIdsSegmentos().contains(s.getIdSegmento())) {
-                           incidenciasSegmento++;
-                       }
-                   }
-              %>
-              <tr>
-                <td class="ps-4 fw-bold">SEG-<%= String.format("%03d", s.getIdSegmento()) %></td>
-                <td><%= s.getNombreOrigen() %></td>
-                <td><%= s.getNombreDestino() %></td>
-                <td><span class="badge <%= colorEstado %>"><%= s.getEstado() %></span></td>
-                <td class="<%= caidos > 0 ? "text-danger fw-semibold" : "" %>"><%= caidos %> de <%= vigentes %></td>
-                <td><%= Math.round(disponible) %> Gbps</td>
-                <td><span class="badge <%= colorNivel %>"><%= Math.round(porcentaje) %>% · <%= nivel %></span></td>
-                <td><%= incidenciasSegmento %></td>
-                <td class="text-end pe-4">
-                  <a href="<%=request.getContextPath()%>/IncidenciaServlet?action=serviciosSegmento&id=<%= s.getIdSegmento() %>" class="btn btn-sm btn-outline-secondary text-nowrap">Ver servicios</a>
-                </td>
-              </tr>
-              <% } %>
-            </tbody>
-          </table>
+    <%-- Contador --%>
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6 fw-semibold mb-3">Estado de los segmentos</h2>
+      <div class="row align-items-center g-4">
+        <div class="col-4 col-md-2">
+          <div class="ratio ratio-1x1">
+            <div class="rounded-circle d-flex align-items-center justify-content-center"
+                 style="background: <%=Grafico.anillo(new int[]{operativos, degradados, enMantenimiento, fueraDeServicio}, new String[]{"success", "warning", "info", "danger"})%>">
+              <div class="bg-white rounded-circle w-75 h-75 d-flex flex-column align-items-center justify-content-center">
+                <span class="fs-2 fw-semibold lh-1"><%=total%></span><small class="text-body-secondary">segmentos</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-8 col-md-10">
+          <div class="row g-3">
+            <div class="col-6 col-md-auto pe-md-5">
+              <div class="small text-body-secondary"><i class="bi bi-circle-fill text-success me-1 small"></i>Operativos</div>
+              <div class="fs-4 fw-semibold"><%=operativos%><span class="fs-6 fw-normal text-body-secondary">/<%=total%></span></div>
+            </div>
+            <div class="col-6 col-md-auto pe-md-5">
+              <div class="small text-body-secondary"><i class="bi bi-circle-fill text-warning me-1 small"></i>Degradados</div>
+              <div class="fs-4 fw-semibold"><%=degradados%><span class="fs-6 fw-normal text-body-secondary">/<%=total%></span></div>
+            </div>
+            <div class="col-6 col-md-auto pe-md-5">
+              <div class="small text-body-secondary"><i class="bi bi-circle-fill text-info me-1 small"></i>En mantenimiento</div>
+              <div class="fs-4 fw-semibold"><%=enMantenimiento%><span class="fs-6 fw-normal text-body-secondary">/<%=total%></span></div>
+            </div>
+            <div class="col-6 col-md-auto pe-md-5">
+              <div class="small text-body-secondary"><i class="bi bi-circle-fill text-danger me-1 small"></i>Fuera de servicio</div>
+              <div class="fs-4 fw-semibold"><%=fueraDeServicio%><span class="fs-6 fw-normal text-body-secondary">/<%=total%></span></div>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="fw-semibold">Segmentos</div>
+        <a href="<%=ctx%>/IncidenciaServlet?action=estadoRed" class="btn btn-light border btn-sm"><i class="bi bi-arrow-clockwise me-1"></i>Actualizar</a>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Segmento</th>
+              <th>Ruta</th>
+              <th>Estado</th>
+              <th>Ocupación</th>
+              <th class="text-center">Incidencias</th>
+              <th>Servicios</th>
+            </tr>
+          </thead>
+          <tbody>
+          <% for (Segmento s : listaSegmentos) {
+               double total2 = s.getCapacidadTotal().doubleValue();
+               double ocupada = s.getCapacidadUsada().doubleValue() + s.getCapacidadReservada().doubleValue();
+               double porcentaje = Grafico.porcentaje(ocupada, total2);
+
+               int vigentes = 0;
+               int caidos = 0;
+               for (Servicio sv : listaServicios) {
+                   if (sv.getIdSegmento() == s.getIdSegmento() && sv.isVigente()) {
+                       vigentes++;
+                       if (sv.getEstado().equals("Caído")) {
+                           caidos++;
+                       }
+                   }
+               }
+
+               int incidenciasSegmento = 0;
+               for (Incidencia inc : listaActivas) {
+                   if (inc.getIdsSegmentos().contains(s.getIdSegmento())) {
+                       incidenciasSegmento++;
+                   }
+               }
+          %>
+            <tr>
+              <td class="font-monospace text-nowrap">SEG-<%=String.format("%03d", s.getIdSegmento())%></td>
+              <td><%=Html.esc(s.getNombreOrigen())%> <i class="bi bi-arrow-left-right text-body-tertiary mx-1"></i> <%=Html.esc(s.getNombreDestino())%></td>
+              <td><span class="<%=Grafico.claseEstado(s.getEstado())%>"><%=s.getEstado()%></span></td>
+              <td style="width: 18%">
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress flex-grow-1" role="progressbar" style="height: 8px">
+                    <div class="progress-bar bg-primary" style="width: <%=porcentaje%>%"></div>
+                  </div>
+                  <small class="text-body-secondary text-end" style="width: 2.5rem"><%=Math.round(porcentaje)%>%</small>
+                </div>
+              </td>
+              <td class="text-center">
+                <% if (incidenciasSegmento > 0) { %><%=incidenciasSegmento%><% } else { %><span class="text-body-tertiary">—</span><% } %>
+              </td>
+              <td class="text-nowrap">
+                <% if (vigentes > 0) { %>
+                  <a href="<%=ctx%>/IncidenciaServlet?action=serviciosSegmento&id=<%=s.getIdSegmento()%>" class="btn btn-sm btn-light border">
+                    <%=vigentes%> servicio<%=vigentes != 1 ? "s" : ""%> <i class="bi bi-chevron-right small"></i>
+                  </a>
+                  <% if (caidos > 0) { %><span class="badge text-bg-danger ms-1"><%=caidos%> caído<%=caidos != 1 ? "s" : ""%></span><% } %>
+                <% } else { %>
+                  <a href="<%=ctx%>/IncidenciaServlet?action=serviciosSegmento&id=<%=s.getIdSegmento()%>" class="text-body-tertiary text-decoration-none">—</a>
+                <% } %>
+              </td>
+            </tr>
+          <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div></div>
   </main>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

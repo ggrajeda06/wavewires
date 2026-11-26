@@ -1,6 +1,7 @@
 package com.oceanlink.servlets;
 
 import com.oceanlink.beans.Rol;
+import com.oceanlink.beans.Usuario;
 import com.oceanlink.daos.UsuarioDao;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
@@ -37,7 +38,12 @@ public class UsuarioServlet extends HttpServlet {
                 break;
 
             case "borrar":
-                usuarioDao.borrarUsuario(numero(request.getParameter("id")));
+                int idBorrar = numero(request.getParameter("id"));
+                if (idBorrar == Seguridad.obtenerUsuario(request).getIdUsuario()) {
+                    response.sendRedirect(request.getContextPath() + "/UsuarioServlet?error=propio");
+                    break;
+                }
+                usuarioDao.borrarUsuario(idBorrar);
                 response.sendRedirect(request.getContextPath() + "/UsuarioServlet");
                 break;
 
@@ -59,12 +65,24 @@ public class UsuarioServlet extends HttpServlet {
 
         String action = request.getParameter("action") == null ? "lista" : request.getParameter("action");
         UsuarioDao usuarioDao = new UsuarioDao();
+        Usuario yo = Seguridad.obtenerUsuario(request);
 
         int idUsuario = numero(request.getParameter("idUsuario"));
+
+        if (action.equals("cambiarEstado")) {
+            if (idUsuario == yo.getIdUsuario()) {
+                response.sendRedirect(request.getContextPath() + "/UsuarioServlet?error=propio");
+                return;
+            }
+            usuarioDao.cambiarEstado(idUsuario);
+            response.sendRedirect(request.getContextPath() + "/UsuarioServlet");
+            return;
+        }
+
         String nombre = texto(request.getParameter("nombre"));
         String correo = texto(request.getParameter("correo"));
         String estado = texto(request.getParameter("estado"));
-        
+
         String contrasenia = request.getParameter("contrasenia");
         String confirmar = request.getParameter("confirmar");
         contrasenia = contrasenia == null ? "" : contrasenia;
@@ -86,6 +104,9 @@ public class UsuarioServlet extends HttpServlet {
             error = "clave";
         } else if (usuarioDao.existeCorreo(correo, creando ? 0 : idUsuario)) {
             error = "correoRepetido";
+        } else if (!creando && idUsuario == yo.getIdUsuario()
+                && (!estado.equals("Activo") || idRol != yo.getIdRol())) {
+            error = "propio";
         }
 
         if (error != null) {

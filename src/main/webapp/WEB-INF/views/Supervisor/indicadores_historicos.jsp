@@ -26,20 +26,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>OceanLink</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="<%=request.getContextPath()%>/css/oceanlink.css">
 </head>
-<body class="bg-light">
-<div class="d-flex flex-column flex-md-row min-vh-100">
-    <jsp:include page="sidebarSupervisor.jsp"/>
-    <main class="flex-grow-1 p-3 p-lg-4 w-100" style="min-width: 0;">
-        <a class="btn btn-outline-secondary btn-sm mb-3"
-           href="${pageContext.request.contextPath}/SupervisorServlet">&larr; Volver al inicio</a>
-        <h1 class="h3 fw-bold mb-1">Indicadores históricos</h1>
-        <p class="text-secondary mb-4">Evolución mensual de la operación de la red.</p>
+<body>
+<div class="row g-0">
+    <jsp:include page="sidebarSupervisor.jsp">
+        <jsp:param name="menu" value="Indicadores históricos"/>
+    </jsp:include>
+    <main class="col p-4" style="min-width: 0;">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 fw-bold mb-0">Indicadores históricos</h1>
+            <jsp:include page="/WEB-INF/views/includes/usuario_menu.jsp"/>
+        </div>
 
-        <section class="card shadow-sm mb-4" aria-labelledby="tituloHistoricos">
+        <section class="card mb-4" aria-labelledby="tituloHistoricos">
             <div class="card-body p-3 p-lg-4 border-bottom">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <h2 class="h5 mb-0" id="tituloHistoricos">Operación de <%=anio%></h2>
+                    <h2 class="h6 fw-semibold mb-0" id="tituloHistoricos">Operación de <%=anio%></h2>
                     <form class="d-flex align-items-center gap-2" method="get" action="<%=request.getContextPath()%>/SupervisorServlet">
                         <input type="hidden" name="action" value="indicadores">
                         <label class="form-label mb-0" for="anio">Año</label>
@@ -54,15 +58,15 @@
             <div class="table-responsive" style="overflow-y: hidden;" tabindex="0" role="region" aria-label="Indicadores históricos por mes">
                 <table class="table table-hover table-sm small align-middle mb-0">
                     <caption class="visually-hidden">Incidencias, mantenimientos, solicitudes y servicios de cada mes.</caption>
-                    <thead class="table-light">
+                    <thead>
                     <tr>
                         <th scope="col">Mes</th>
-                        <th scope="col">Incidencias detectadas</th>
-                        <th scope="col">Incidencias cerradas</th>
-                        <th scope="col">Mantenimientos programados</th>
-                        <th scope="col">Solicitudes registradas</th>
-                        <th scope="col">Servicios activados</th>
-                        <th scope="col">Capacidad activada</th>
+                        <th scope="col" class="text-wrap">Incidencias detectadas</th>
+                        <th scope="col" class="text-wrap">Incidencias cerradas</th>
+                        <th scope="col" class="text-wrap">Mantenimientos programados</th>
+                        <th scope="col" class="text-wrap">Solicitudes registradas</th>
+                        <th scope="col" class="text-wrap">Servicios activados</th>
+                        <th scope="col" class="text-wrap">Capacidad activada</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -84,7 +88,7 @@
                     </tr>
                     <% } %>
                     </tbody>
-                    <tfoot class="table-light fw-semibold">
+                    <tfoot class="fw-semibold">
                     <tr>
                         <th scope="row">Total</th>
                         <td><%=totalDetectadas%></td>

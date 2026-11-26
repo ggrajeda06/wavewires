@@ -37,12 +37,14 @@ public class ServicioServlet extends HttpServlet {
         switch (action) {
             case "lista":
                 String buscar = request.getParameter("buscar");
+                ArrayList<Servicio> todos = servicioDao.listarServiciosVigentes();
                 ArrayList<Servicio> servicios = new ArrayList<>();
-                for (Servicio sv : servicioDao.listarServiciosVigentes()) {
+                for (Servicio sv : todos) {
                     if (Listas.coincide(buscar, sv.getIdentificador(), sv.getRazonSocial(), "Segmento " + sv.getIdSegmento())) {
                         servicios.add(sv);
                     }
                 }
+                request.setAttribute("todosServicios", todos);
                 request.setAttribute("listaServicios", Listas.paginar(request, servicios));
                 // con el estado de cada segmento el JSP muestra "En mantenimiento" en sus servicios
                 request.setAttribute("listaSegmentos", new SegmentoDao().listarSegmentos());

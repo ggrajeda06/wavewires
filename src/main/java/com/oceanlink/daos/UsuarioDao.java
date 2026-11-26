@@ -9,7 +9,6 @@ import java.util.ArrayList;
 
 public class UsuarioDao extends DaoBase {
 
-    // Listar usuarios con el nombre de su rol
     public ArrayList<Usuario> listarUsuarios() {
         ArrayList<Usuario> lista = new ArrayList<>();
         String sql = "SELECT u.*, r.rol AS nombreRol "
@@ -31,7 +30,6 @@ public class UsuarioDao extends DaoBase {
         return lista;
     }
 
-    // Validar si otro usuario ya usa ese correo
     public boolean existeCorreo(String correo, int idExcluir) {
         boolean existe = false;
         String sql = "SELECT COUNT(*) FROM usuario WHERE correo = ? AND idUsuario <> ?";
@@ -52,7 +50,6 @@ public class UsuarioDao extends DaoBase {
         return existe;
     }
 
-    // Listar roles
     public ArrayList<Rol> listarRoles() {
         ArrayList<Rol> lista = new ArrayList<>();
         String sql = "SELECT * FROM roles ORDER BY idRoles ASC";
@@ -73,7 +70,6 @@ public class UsuarioDao extends DaoBase {
         return lista;
     }
 
-    // Mapear usuario
     private Usuario mapearUsuario(ResultSet rs) throws SQLException {
         Usuario u = new Usuario();
         u.setIdUsuario(rs.getInt("idUsuario"));
@@ -85,7 +81,6 @@ public class UsuarioDao extends DaoBase {
         return u;
     }
 
-    // Registrar usuario
     public void registrarUsuario(String nombre, String correo, String estado, String contrasenia, int idRol) {
         String sql = "INSERT INTO usuario (nombre, correo, estado, contrasenia, Roles_idRoles) "
                 + "VALUES (?, ?, ?, ?, ?)";
@@ -105,7 +100,6 @@ public class UsuarioDao extends DaoBase {
         }
     }
 
-    // Actualizar usuario
     public void actualizarUsuario(int idUsuario, String nombre, String correo, String estado,
                                   String contrasenia, int idRol) {
         boolean cambiarClave = contrasenia != null && !contrasenia.isEmpty();
@@ -141,7 +135,6 @@ public class UsuarioDao extends DaoBase {
         }
     }
 
-    // Borrar usuario
     public void borrarUsuario(int idUsuario) {
         String sql = "DELETE FROM usuario WHERE idUsuario = ?";
 
@@ -155,7 +148,21 @@ public class UsuarioDao extends DaoBase {
             e.printStackTrace();
         }
     }
-    // Volver a leer al usuario de la sesion: si lo desactivaron o le cambiaron el rol, se nota al instante
+
+    public void cambiarEstado(int idUsuario) {
+        String sql = "UPDATE usuario SET estado = IF(estado = 'Activo', 'Inactivo', 'Activo') WHERE idUsuario = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setInt(1, idUsuario);
+            pstmt.executeUpdate();
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
     public Usuario obtenerUsuarioActivo(int idUsuario) throws SQLException {
         String sql = "SELECT u.*, r.rol AS nombreRol "
                 + "FROM usuario u "
@@ -175,7 +182,7 @@ public class UsuarioDao extends DaoBase {
         }
         return null;
     }
-    // Validar credenciales de usuario
+
     public Usuario validarCredenciales(String correo, String contrasenia) throws SQLException {
         if (correo == null || correo.isBlank() || contrasenia == null || contrasenia.isEmpty()) {
             return null;

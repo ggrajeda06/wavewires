@@ -1,10 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="com.oceanlink.beans.Segmento" %>
 <%@ page import="com.oceanlink.util.Html" %>
-<jsp:useBean id="listaSegmentos" type="java.util.ArrayList<com.oceanlink.beans.Segmento>" scope="request" />
+<%@ page import="com.oceanlink.util.Grafico" %>
 <%@ page import="com.oceanlink.util.Seguridad" %>
+<jsp:useBean id="listaSegmentos" type="java.util.ArrayList<com.oceanlink.beans.Segmento>" scope="request" />
 <%
-  // solo el rol duenio ve los botones de crear, editar y borrar; el Administrador solo consulta
+  String ctx = request.getContextPath();
   boolean gestiona = Seguridad.puedeGestionar(request, Seguridad.PLANIFICADOR);
 %>
 <!DOCTYPE html>
@@ -12,129 +13,142 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WaveWires - Registro de reservas</title>
+  <title>OceanLink - Registro de reservas</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="<%=ctx%>/css/oceanlink.css">
 </head>
-<body class="bg-light">
-
+<body>
 <div class="row g-0">
-  <jsp:include page="sidebar.jsp"/>
-
-  <main class="col p-4 p-lg-5">
-    <div class="container-fluid" style="max-width: 1000px;">
-
-      <div class="mb-4">
-        <h2 class="h3 fw-bold text-dark m-0">Registro de reservas</h2>
-      </div>
-
-      <% if ("excede".equals(request.getParameter("error"))) { %>
-        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
-          La capacidad reservada no puede superar la capacidad disponible del segmento.
-          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-      <% } %>
-
-      <div class="card shadow-sm border-0 p-4 bg-white rounded-3">
-
-        <%-- Buscador --%>
-        <form method="GET" action="<%=request.getContextPath()%>/ReservaServlet" class="row mb-4">
-          <div class="col-md-5">
-            <input type="text" name="buscar" class="form-control" placeholder="Buscar por segmento o ruta..."
-                   value="<%=Html.esc(request.getParameter("buscar"))%>">
-          </div>
-        </form>
-
-        <%-- Tabla de reservas --%>
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-4">
-            <thead class="table-light">
-            <tr>
-              <th class="py-3" style="width: 25%;">Segmentos</th>
-              <th class="py-3" style="width: 28%;">Ruta</th>
-              <th class="py-3" style="width: 25%;">Cantidad reservada</th>
-              <th class="py-3 text-end" style="width: 22%;">Modificar cantidad</th>
-            </tr>
-            </thead>
-            <tbody>
-            <% if (listaSegmentos.isEmpty()) { %>
-            <tr>
-              <td colspan="4" class="text-center text-muted py-4">No se encontraron segmentos registrados.</td>
-            </tr>
-            <% } else { %>
-              <% for (Segmento s : listaSegmentos) {
-                   String total = s.getCapacidadTotal().stripTrailingZeros().toPlainString();
-                   String reservada = s.getCapacidadReservada().stripTrailingZeros().toPlainString();
-                   String ruta = s.getNombreOrigen() + " - " + s.getNombreDestino();
-              %>
-              <tr>
-                <td class="fw-semibold">Segmento <%=s.getIdSegmento()%></td>
-                <td><%=ruta%></td>
-                <td><span class="badge bg-light text-dark border"><%=reservada%> / <%=total%> Gbps</span></td>
-                <td class="text-end">
-                  <% if (gestiona) { %>
-                  <button type="button" class="btn btn-outline-primary btn-sm px-3"
-                          data-bs-toggle="modal" data-bs-target="#modificarReserva<%=s.getIdSegmento()%>">
-                    <i class="bi bi-pencil-square me-1"></i> Modificar
-                  </button>
-                  <% } else { %>
-                  <span class="text-muted small">Solo consulta</span>
-                  <% } %>
-                </td>
-              </tr>
-              <% } %>
-            <% } %>
-            </tbody>
-          </table>
-        </div>
-
-        <%-- Paginación --%>
-        <div class="pt-2 border-top">
-          <jsp:include page="paginacion.jsp"><jsp:param name="servlet" value="ReservaServlet"/></jsp:include>
-        </div>
-
-      </div>
+  <jsp:include page="sidebar.jsp">
+    <jsp:param name="menu" value="Registro de reservas"/>
+  </jsp:include>
+  <main class="col p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h1 class="h3 fw-bold mb-0">Registro de reservas</h1>
+      <jsp:include page="/WEB-INF/views/includes/usuario_menu.jsp"/>
     </div>
+
+    <% if ("excede".equals(request.getParameter("error"))) { %>
+    <div class="alert alert-danger alert-dismissible d-flex align-items-center gap-2" role="alert">
+      <i class="bi bi-exclamation-circle"></i>
+      <div>La reserva no puede ser negativa ni superar la capacidad libre del segmento.</div>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+    <% } %>
+
+    <div class="card"><div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="fw-semibold">Segmentos</div>
+        <form method="get" action="<%=ctx%>/ReservaServlet" class="input-group input-group-sm" style="width: 240px;">
+          <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+          <input type="search" name="buscar" class="form-control" placeholder="Buscar segmento o ruta"
+                 value="<%=Html.esc(request.getParameter("buscar"))%>">
+        </form>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-3">
+          <thead>
+            <tr>
+              <th>Segmento</th>
+              <th>Ruta</th>
+              <th>Ocupación
+                <span class="small fw-normal text-body-secondary ms-2 text-nowrap">
+                  <i class="bi bi-square-fill text-primary small me-1"></i>usada
+                  <i class="bi bi-square-fill text-info small ms-2 me-1"></i>reservada
+                </span>
+              </th>
+              <th class="text-end">Reservada</th>
+              <% if (gestiona) { %><th></th><% } %>
+            </tr>
+          </thead>
+          <tbody>
+          <% if (listaSegmentos.isEmpty()) { %>
+            <tr><td colspan="5" class="text-center text-body-secondary py-4">No se encontraron segmentos.</td></tr>
+          <% } %>
+          <% for (Segmento s : listaSegmentos) {
+               double total = s.getCapacidadTotal().doubleValue();
+               double usada = s.getCapacidadUsada().doubleValue();
+               double reservada = s.getCapacidadReservada().doubleValue();
+          %>
+            <tr>
+              <td class="font-monospace text-nowrap">SEG-<%=String.format("%03d", s.getIdSegmento())%></td>
+              <td><%=Html.esc(s.getNombreOrigen())%> <i class="bi bi-arrow-left-right text-body-tertiary mx-1"></i> <%=Html.esc(s.getNombreDestino())%></td>
+              <td style="width: 30%">
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress-stacked flex-grow-1" style="height: 8px">
+                    <div class="progress" role="progressbar" style="width: <%=Grafico.porcentaje(usada, total)%>%; height: 8px"><div class="progress-bar bg-primary"></div></div>
+                    <div class="progress" role="progressbar" style="width: <%=Grafico.porcentaje(reservada, total)%>%; height: 8px"><div class="progress-bar bg-info"></div></div>
+                  </div>
+                  <small class="text-body-secondary text-nowrap text-end" style="width: 7.5rem">
+                    <%=s.getCapacidadUsada().add(s.getCapacidadReservada()).stripTrailingZeros().toPlainString()%> / <%=s.getCapacidadTotal().stripTrailingZeros().toPlainString()%> Gbps
+                  </small>
+                </div>
+              </td>
+              <td class="text-end">
+                <% if (reservada > 0) { %>
+                  <b><%=s.getCapacidadReservada().stripTrailingZeros().toPlainString()%></b> <small class="text-body-secondary">Gbps</small>
+                <% } else { %>
+                  <span class="text-body-tertiary">—</span>
+                <% } %>
+              </td>
+              <% if (gestiona) { %>
+              <td class="text-end">
+                <button type="button" class="btn btn-sm btn-light border" title="Modificar reserva"
+                        data-bs-toggle="modal" data-bs-target="#modificarReserva<%=s.getIdSegmento()%>"><i class="bi bi-pencil"></i></button>
+              </td>
+              <% } %>
+            </tr>
+          <% } %>
+          </tbody>
+        </table>
+      </div>
+
+      <jsp:include page="paginacion.jsp"><jsp:param name="servlet" value="ReservaServlet"/></jsp:include>
+    </div></div>
   </main>
 </div>
 
-<%-- Un modal por segmento para modificar su reserva (sin JavaScript propio) --%>
 <% if (gestiona) {
      for (Segmento s : listaSegmentos) {
-       String total = s.getCapacidadTotal().stripTrailingZeros().toPlainString();
-       String reservada = s.getCapacidadReservada().stripTrailingZeros().toPlainString();
+       double total = s.getCapacidadTotal().doubleValue();
+       double usada = s.getCapacidadUsada().doubleValue();
+       double reservada = s.getCapacidadReservada().doubleValue();
 %>
+<%-- Editar --%>
 <div class="modal fade" id="modificarReserva<%=s.getIdSegmento()%>" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-sm" style="max-width: 380px;">
-    <div class="modal-content border-0 shadow rounded-3">
-
-      <div class="modal-header border-bottom py-2 px-3">
-        <h6 class="modal-title fw-bold m-0">Modificar reserva - Segmento <%=s.getIdSegmento()%></h6>
-        <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-      </div>
-
-      <form method="POST" action="<%=request.getContextPath()%>/ReservaServlet?action=actualizar">
-        <input type="hidden" name="idSegmento" value="<%=s.getIdSegmento()%>">
-
-        <div class="modal-body p-3">
-          <div class="mb-3">
-            <label class="form-label small text-muted mb-1">Límite del segmento</label>
-            <input type="text" class="form-control form-control-sm bg-light text-center fw-medium" value="<%=total%> Gbps" readonly>
-          </div>
-
-          <div class="mb-2">
-            <label class="form-label small fw-semibold mb-1">Capacidad reservada (Gbps)</label>
-            <input type="number" name="capacidadReservada" class="form-control form-control-sm text-center fw-bold"
-                   min="0" max="<%=total%>" step="0.01" value="<%=reservada%>" required>
-          </div>
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title">Reserva de SEG-<%=String.format("%03d", s.getIdSegmento())%></h5>
+          <div class="small text-body-secondary"><%=Html.esc(s.getNombreOrigen())%> ⇄ <%=Html.esc(s.getNombreDestino())%></div>
         </div>
-
-        <div class="modal-footer border-top-0 pt-0 pb-3 px-3 d-flex justify-content-end gap-2">
-          <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-primary btn-sm px-3">Guardar</button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <form method="POST" action="<%=ctx%>/ReservaServlet?action=actualizar">
+        <input type="hidden" name="idSegmento" value="<%=s.getIdSegmento()%>">
+        <div class="modal-body">
+          <div class="progress-stacked" style="height: 10px">
+            <div class="progress" role="progressbar" style="width: <%=Grafico.porcentaje(usada, total)%>%; height: 10px"><div class="progress-bar bg-primary"></div></div>
+            <div class="progress" role="progressbar" style="width: <%=Grafico.porcentaje(reservada, total)%>%; height: 10px"><div class="progress-bar bg-info"></div></div>
+          </div>
+          <div class="row text-center small mt-3 mb-4">
+            <div class="col"><div class="text-body-secondary">Total</div><b><%=s.getCapacidadTotal().stripTrailingZeros().toPlainString()%> Gbps</b></div>
+            <div class="col"><div class="text-body-secondary">Usada</div><b><%=s.getCapacidadUsada().stripTrailingZeros().toPlainString()%> Gbps</b></div>
+            <div class="col"><div class="text-body-secondary">Máximo a reservar</div><b><%=s.getCapacidadTotal().subtract(s.getCapacidadUsada()).stripTrailingZeros().toPlainString()%> Gbps</b></div>
+          </div>
+          <label class="form-label">Capacidad reservada (Gbps)</label>
+          <input type="number" name="capacidadReservada" class="form-control" min="0" step="0.01"
+                 max="<%=s.getCapacidadTotal().subtract(s.getCapacidadUsada()).toPlainString()%>"
+                 value="<%=s.getCapacidadReservada().stripTrailingZeros().toPlainString()%>" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
         </div>
       </form>
-
     </div>
   </div>
 </div>

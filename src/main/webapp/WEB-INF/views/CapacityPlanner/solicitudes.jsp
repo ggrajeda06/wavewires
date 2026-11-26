@@ -3,374 +3,340 @@
 <%@ page import="com.oceanlink.beans.Cliente" %>
 <%@ page import="com.oceanlink.beans.Segmento" %>
 <%@ page import="com.oceanlink.util.Html" %>
-<%@ page import="java.math.BigDecimal" %>
+<%@ page import="com.oceanlink.util.Grafico" %>
+<%@ page import="com.oceanlink.util.Seguridad" %>
 <%@ page import="com.oceanlink.servlets.SolicitudesServlet" %>
+<%@ page import="java.math.BigDecimal" %>
+<jsp:useBean id="todasSolicitudes" type="java.util.ArrayList<com.oceanlink.beans.Solicitudes>" scope="request" />
 <jsp:useBean id="listaSolicitudes" type="java.util.ArrayList<com.oceanlink.beans.Solicitudes>" scope="request" />
 <jsp:useBean id="listaClientes" type="java.util.ArrayList<com.oceanlink.beans.Cliente>" scope="request" />
 <jsp:useBean id="listaSegmentos" type="java.util.ArrayList<com.oceanlink.beans.Segmento>" scope="request" />
-<%@ page import="com.oceanlink.util.Seguridad" %>
+<%!
+  String colorSolicitud(String estado) {
+      switch (estado) {
+          case "En evaluación": return "warning";
+          case "Aprobado": return "info";
+          case "Provisionado": return "primary";
+          case "Pendiente por Capacidad": return "dark";
+          case "Rechazado": return "danger";
+          default: return "secondary";
+      }
+  }
+%>
 <%
-  // solo el rol duenio ve los botones de crear, editar y borrar; el Administrador solo consulta
+  String ctx = request.getContextPath();
+  String error = request.getParameter("error");
   boolean gestiona = Seguridad.puedeGestionar(request, Seguridad.PLANIFICADOR);
+
+  // Contador
+  String[] estados = {"Registrado", "En evaluación", "Aprobado", "Pendiente por Capacidad", "Provisionado", "Rechazado"};
+  int[] cantidades = new int[estados.length];
+  String[] colores = new String[estados.length];
+  for (int i = 0; i < estados.length; i++) {
+      colores[i] = colorSolicitud(estados[i]);
+      for (Solicitudes s : todasSolicitudes) {
+          if (estados[i].equals(s.getEstado())) {
+              cantidades[i]++;
+          }
+      }
+  }
+  int total = todasSolicitudes.size();
 %>
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WaveWires - Solicitudes de capacidad</title>
+  <title>OceanLink - Solicitudes de capacidad</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="<%=ctx%>/css/oceanlink.css">
 </head>
-<body class="bg-light">
-
+<body>
 <div class="row g-0">
-  <jsp:include page="sidebar.jsp"/>
-
+  <jsp:include page="sidebar.jsp">
+    <jsp:param name="menu" value="Solicitudes"/>
+  </jsp:include>
   <main class="col p-4">
-
     <div class="d-flex justify-content-between align-items-center mb-4">
-      <div>
-        <h2 class="h3 fw-bold text-dark m-0">Solicitudes de capacidad</h2>
-        <small class="text-muted">Evalúa la viabilidad de la capacidad</small>
-      </div>
-      <% if (gestiona) { %>
-      <button type="button" class="btn btn-dark btn-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#modalRegistrarSolicitud">
-        <i class="bi bi-plus-lg me-1"></i> Registrar Solicitud
-      </button>
-      <% } %>
+      <h1 class="h3 fw-bold mb-0">Solicitudes de capacidad</h1>
+      <jsp:include page="/WEB-INF/views/includes/usuario_menu.jsp"/>
     </div>
 
-    <% if ("datos".equals(request.getParameter("error"))) { %>
-      <div class="alert alert-danger mb-3" role="alert">
-        Revisa los datos: cliente, capacidad mayor que 0, origen y destino (máximo 100 caracteres), duración de 1 a 120 meses y observaciones (máximo 255 caracteres).
+    <%-- Errores --%>
+    <% if (error != null) { %>
+    <div class="alert alert-danger alert-dismissible d-flex align-items-center gap-2" role="alert">
+      <i class="bi bi-exclamation-circle"></i>
+      <div>
+        <% if ("datos".equals(error)) { %>Revisa los datos: cliente, capacidad mayor que 0, origen y destino, duración de 1 a 120 meses.
+        <% } else if ("estado".equals(error)) { %>Ese cambio de estado no está permitido desde el estado actual.
+        <% } else if ("segmento".equals(error)) { %>Asigna un segmento para aprobar, provisionar o activar la solicitud.
+        <% } else if ("sinReserva".equals(error)) { %>No se puede provisionar: la capacidad solicitada supera la reservada del segmento.
+        <% } else if ("fueraServicio".equals(error)) { %>No se puede activar: el segmento está Fuera de servicio.
+        <% } else if ("capacidad".equals(error)) { %>No se puede activar: la capacidad usada superaría la total del segmento.
+        <% } else if ("enUso".equals(error)) { %>No se puede eliminar la solicitud porque ya tiene un servicio asociado.
+        <% } else { %>No se pudo guardar la solicitud.
+        <% } %>
       </div>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
     <% } %>
 
-    <% if ("estado".equals(request.getParameter("error"))) { %>
-      <div class="alert alert-danger mb-3" role="alert">
-        Ese cambio de estado no está permitido desde el estado actual de la solicitud.
-      </div>
-    <% } %>
-
-    <% if ("segmento".equals(request.getParameter("error"))) { %>
-      <div class="alert alert-danger mb-3" role="alert">
-        Asigna un segmento para poder aprobar, provisionar o activar la solicitud.
-      </div>
-    <% } %>
-
-    <% if ("capacidad".equals(request.getParameter("error"))) { %>
-      <div class="alert alert-danger mb-3" role="alert">
-        No se puede activar: la capacidad usada superaría la capacidad total del segmento.
-      </div>
-    <% } %>
-
-    <% if ("enUso".equals(request.getParameter("error"))) { %>
-      <div class="alert alert-danger mb-3" role="alert">
-        No se puede eliminar la solicitud porque ya tiene un servicio asociado.
-      </div>
-    <% } %>
-
-    <% if ("noGuardado".equals(request.getParameter("error"))) { %>
-      <div class="alert alert-danger mb-3" role="alert">
-        No se pudo guardar la solicitud. Si ya tiene un servicio asociado, no se puede volver a activar.
-      </div>
-    <% } %>
-
-    <% if ("sinReserva".equals(request.getParameter("error"))) { %>
-      <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
-        No se puede provisionar: la capacidad solicitada supera la capacidad reservada del segmento.
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-      </div>
-    <% } %>
-
-    <% if ("fueraServicio".equals(request.getParameter("error"))) { %>
-      <div class="alert alert-danger mb-3" role="alert">
-        No se puede activar: el segmento asignado está Fuera de servicio por una incidencia.
-      </div>
-    <% } %>
-
-    <div class="card shadow-sm border-0 p-3">
-
-      <form method="GET" action="<%=request.getContextPath()%>/SolicitudesServlet" class="row mb-3">
-        <div class="col-md-4">
-          <input type="text" name="buscar" class="form-control" placeholder="Buscar solicitud o cliente..."
-                 value="<%=Html.esc(request.getParameter("buscar"))%>">
+    <%-- Contador --%>
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6 fw-semibold mb-3">Solicitudes por estado</h2>
+      <div class="row align-items-center g-4">
+        <div class="col-4 col-md-2">
+          <div class="ratio ratio-1x1">
+            <div class="rounded-circle d-flex align-items-center justify-content-center"
+                 style="background: <%=Grafico.anillo(cantidades, colores)%>">
+              <div class="bg-white rounded-circle w-75 h-75 d-flex flex-column align-items-center justify-content-center">
+                <span class="fs-2 fw-semibold lh-1"><%=total%></span><small class="text-body-secondary">solicitudes</small>
+              </div>
+            </div>
+          </div>
         </div>
-      </form>
+        <div class="col-8 col-md-10">
+          <div class="row g-3">
+            <% for (int i = 0; i < estados.length; i++) { %>
+            <div class="col-6 col-md-auto pe-md-4">
+              <div class="small text-body-secondary"><i class="bi bi-circle-fill text-<%=colores[i]%> me-1 small"></i><%=estados[i]%></div>
+              <div class="fs-4 fw-semibold"><%=cantidades[i]%><span class="fs-6 fw-normal text-body-secondary">/<%=total%></span></div>
+            </div>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="fw-semibold">Solicitudes registradas</div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <form method="get" action="<%=ctx%>/SolicitudesServlet" class="input-group input-group-sm" style="width: 260px;">
+            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+            <input type="search" name="buscar" class="form-control" placeholder="Buscar solicitud o cliente"
+                   value="<%=Html.esc(request.getParameter("buscar"))%>">
+          </form>
+          <% if (gestiona) { %>
+          <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalRegistrarSolicitud">
+            <i class="bi bi-plus-lg me-1"></i>Nueva solicitud
+          </button>
+          <% } %>
+        </div>
+      </div>
 
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-3">
-          <thead class="table-light">
-          <tr>
-            <th style="width: 12%;">Solicitud</th>
-            <th style="width: 15%;">Cliente</th>
-            <th style="width: 16%;">Estado</th>
-            <th style="width: 14%;">Segmento</th>
-            <th style="width: 10%;">Capacidad</th>
-            <th style="width: 14%;">Ruta</th>
-            <th style="width: 10%;">Duración</th>
-            <th style="width: 9%;" class="text-center">Acción</th>
-          </tr>
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Solicitud</th>
+              <th>Estado</th>
+              <th>Segmento</th>
+              <th class="text-end">Capacidad</th>
+              <th>Ruta</th>
+              <th class="text-end">Duración</th>
+              <% if (gestiona) { %><th></th><% } %>
+            </tr>
           </thead>
           <tbody>
           <% if (listaSolicitudes.isEmpty()) { %>
-          <tr>
-            <td colspan="8" class="text-center text-muted py-4">No se encontraron solicitudes registradas.</td>
-          </tr>
-          <% } else { %>
-            <% for (Solicitudes s : listaSolicitudes) {
-                 // Cruzamos el idCliente para obtener su Razon Social
-                 String nombreCliente = "Cliente " + s.getIdCliente();
-                 for (Cliente c : listaClientes) {
-                     if (c.getIdCliente() == s.getIdCliente()) {
-                         nombreCliente = c.getRazonSocial();
-                         break;
-                     }
-                 }
-
-                 // Ruta directa desde los String origen y destino
-                 String ruta = s.getOrigen() + " - " + s.getDestino();
-
-                 // Estilos de badge segun el estado
-                 String badgeClass = "bg-secondary-subtle text-secondary border border-secondary-subtle";
-                 if ("En evaluación".equalsIgnoreCase(s.getEstado())) {
-                     badgeClass = "bg-warning-subtle text-warning border border-warning-subtle";
-                 } else if ("Aprobado".equalsIgnoreCase(s.getEstado())) {
-                     badgeClass = "bg-info-subtle text-info border border-info-subtle";
-                 } else if ("Provisionado".equalsIgnoreCase(s.getEstado())) {
-                     badgeClass = "bg-primary-subtle text-primary border border-primary-subtle";
-                 } else if ("Pendiente por Capacidad".equalsIgnoreCase(s.getEstado())) {
-                     badgeClass = "bg-dark-subtle text-dark border border-dark-subtle";
-                 } else if ("Activo".equalsIgnoreCase(s.getEstado())) {
-                     badgeClass = "bg-success-subtle text-success border border-success-subtle";
-                 } else if ("Rechazado".equalsIgnoreCase(s.getEstado()) || "Rechazada".equalsIgnoreCase(s.getEstado())) {
-                     badgeClass = "bg-danger-subtle text-danger border border-danger-subtle";
-                 }
-
-                 // Texto del segmento
-                 String textoSegmento = (s.getIdSegmento() == null || s.getIdSegmento() == 0) ? "No asignado" : "Segmento " + s.getIdSegmento();
-                 for (Segmento seg : listaSegmentos) {
-                     if (s.getIdSegmento() != null && seg.getIdSegmento() == s.getIdSegmento()) {
-                         textoSegmento = "SEG-" + String.format("%03d", seg.getIdSegmento());
-                         break;
-                     }
-                 }
-                 String capacidadTexto = BigDecimal.valueOf(s.getCapacidad()).stripTrailingZeros().toPlainString();
-            %>
+            <tr><td colspan="7" class="text-center text-body-secondary py-4">No se encontraron solicitudes.</td></tr>
+          <% } %>
+          <% for (Solicitudes s : listaSolicitudes) {
+               int id = s.getIdSolicitudCapacidad();
+               String nombreCliente = "Cliente " + s.getIdCliente();
+               for (Cliente c : listaClientes) {
+                   if (c.getIdCliente() == s.getIdCliente()) {
+                       nombreCliente = c.getRazonSocial();
+                   }
+               }
+               String color = colorSolicitud(s.getEstado());
+          %>
             <tr>
-              <td class="fw-medium">Solicitud <%=s.getIdSolicitudCapacidad()%></td>
-              <td><%=nombreCliente%></td>
               <td>
-                <span class="badge <%=badgeClass%>"><%=s.getEstado()%></span>
+                <div class="fw-medium">Solicitud <%=id%></div>
+                <div class="small text-body-secondary"><%=Html.esc(nombreCliente)%></div>
               </td>
-              <td class="<%= (s.getIdSegmento() == null || s.getIdSegmento() == 0) ? "text-muted" : "" %>">
-                <%=textoSegmento%>
-              </td>
-              <td><%=capacidadTexto%> Gbps</td>
-              <td><%=ruta%></td>
-              <td><%=s.getDuracionMeses()%> meses</td>
-              <td class="text-center">
-                <% if (gestiona) { %>
-                <button type="button" class="btn btn-outline-dark btn-sm px-3"
-                        data-bs-toggle="modal" data-bs-target="#editarSolicitud<%=s.getIdSolicitudCapacidad()%>">
-                  Editar
-                </button>
+              <td><span class="badge rounded-pill bg-<%=color%>-subtle text-<%=color%>-emphasis border border-<%=color%>-subtle"><%=s.getEstado()%></span></td>
+              <td>
+                <% if (s.getIdSegmento() == null || s.getIdSegmento() == 0) { %>
+                  <span class="text-body-tertiary">—</span>
                 <% } else { %>
-                <span class="text-muted small">Solo consulta</span>
+                  <span class="font-monospace">SEG-<%=String.format("%03d", s.getIdSegmento())%></span>
                 <% } %>
               </td>
+              <td class="text-end"><%=BigDecimal.valueOf(s.getCapacidad()).stripTrailingZeros().toPlainString()%> <small class="text-body-secondary">Gbps</small></td>
+              <td><%=Html.esc(s.getOrigen())%> <i class="bi bi-arrow-left-right text-body-tertiary mx-1"></i> <%=Html.esc(s.getDestino())%></td>
+              <td class="text-end"><%=s.getDuracionMeses()%> <small class="text-body-secondary">meses</small></td>
+              <% if (gestiona) { %>
+              <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-sm btn-light border me-1" title="Editar"
+                        data-bs-toggle="modal" data-bs-target="#editarSolicitud<%=id%>"><i class="bi bi-pencil"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Eliminar"
+                        data-bs-toggle="modal" data-bs-target="#borrarSolicitud<%=id%>"><i class="bi bi-trash3"></i></button>
+              </td>
+              <% } %>
             </tr>
-            <% } %>
           <% } %>
           </tbody>
         </table>
       </div>
-    </div>
+    </div></div>
   </main>
 </div>
 
+<% if (gestiona) { %>
+<%-- Nuevo --%>
 <div class="modal fade" id="modalRegistrarSolicitud" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-
-      <div class="modal-header border-bottom py-3 px-4">
-        <h5 class="modal-title fw-bold m-0">Nueva solicitud de capacidad</h5>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Nueva solicitud</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
-
-      <form method="POST" action="<%=request.getContextPath()%>/SolicitudesServlet?action=crear">
-        <div class="modal-body p-4">
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Cliente empresarial</label>
-            <select name="idCliente" class="form-select" required>
-              <option value="" selected disabled>Seleccionar cliente</option>
-              <% for (Cliente c : listaClientes) { %>
-                <option value="<%=c.getIdCliente()%>"><%=c.getRazonSocial()%></option>
-              <% } %>
-            </select>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Capacidad solicitada (Gbps)</label>
-            <input type="number" name="capacidad" class="form-control" placeholder="Ejm: 120" min="1" step="0.01" required>
-          </div>
-
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <label class="form-label small fw-semibold">Origen</label>
-              <input type="text" name="origen" class="form-control" maxlength="100" placeholder="Ejm: España" required>
+      <form method="POST" action="<%=ctx%>/SolicitudesServlet?action=crear">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Cliente</label>
+              <select name="idCliente" class="form-select" required>
+                <option value="" selected disabled>Seleccionar cliente</option>
+                <% for (Cliente c : listaClientes) { %>
+                  <option value="<%=c.getIdCliente()%>"><%=Html.esc(c.getRazonSocial())%></option>
+                <% } %>
+              </select>
             </div>
             <div class="col-6">
-              <label class="form-label small fw-semibold">Destino</label>
-              <input type="text" name="destino" class="form-control" maxlength="100" placeholder="Ejm: Perú" required>
+              <label class="form-label">Capacidad (Gbps)</label>
+              <input type="number" name="capacidad" class="form-control" min="1" step="0.01" placeholder="Ej. 120" required>
             </div>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Duración (meses)</label>
-            <input type="number" name="duracionMeses" class="form-control" placeholder="Ejm: 5" min="1" max="120" required>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Observaciones</label>
-            <textarea name="observaciones" class="form-control" rows="2" maxlength="255" placeholder="(Opcional)"></textarea>
+            <div class="col-6">
+              <label class="form-label">Duración (meses)</label>
+              <input type="number" name="duracionMeses" class="form-control" min="1" max="120" placeholder="Ej. 12" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Origen</label>
+              <input type="text" name="origen" class="form-control" maxlength="100" placeholder="Ej. Lima" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Destino</label>
+              <input type="text" name="destino" class="form-control" maxlength="100" placeholder="Ej. Santiago" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Observaciones</label>
+              <textarea name="observaciones" class="form-control" rows="2" maxlength="255" placeholder="Opcional"></textarea>
+            </div>
           </div>
         </div>
-
-        <div class="modal-footer border-top-0 pt-0 px-4 pb-4">
-          <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-dark px-3">Guardar solicitud</button>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Registrar</button>
         </div>
       </form>
-
     </div>
   </div>
 </div>
 
-<%-- Un modal de edicion y uno de borrado por solicitud (sin JavaScript propio).
-     Los estados del combo salen de SolicitudesServlet.estadosPermitidos: la misma regla que valida el servlet --%>
-<% if (gestiona) {
-     for (Solicitudes s : listaSolicitudes) {
-       int id = s.getIdSolicitudCapacidad();
-       int idSegmentoActual = s.getIdSegmento() == null ? 0 : s.getIdSegmento();
-       String capacidadTexto = BigDecimal.valueOf(s.getCapacidad()).stripTrailingZeros().toPlainString();
-       // en Registrado todavia no se asigna segmento y en Rechazado ya no se cambia
-       boolean segmentoBloqueado = s.getEstado().equals("Registrado") || s.getEstado().equals("Rechazado");
+<% for (Solicitudes s : listaSolicitudes) {
+     int id = s.getIdSolicitudCapacidad();
+     int idSegmentoActual = s.getIdSegmento() == null ? 0 : s.getIdSegmento();
+     boolean segmentoBloqueado = s.getEstado().equals("Registrado") || s.getEstado().equals("Rechazado");
 %>
+<%-- Editar --%>
 <div class="modal fade" id="editarSolicitud<%=id%>" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-
-      <div class="modal-header border-bottom py-3 px-4">
-        <h5 class="modal-title fw-bold m-0">Editar Solicitud <%=id%></h5>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Editar solicitud <%=id%></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
-
-      <form method="POST" action="<%=request.getContextPath()%>/SolicitudesServlet?action=actualizar">
+      <form method="POST" action="<%=ctx%>/SolicitudesServlet?action=actualizar">
         <input type="hidden" name="idSolicitudCapacidad" value="<%=id%>">
-
-        <div class="modal-body p-4">
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Cliente empresarial</label>
-            <select name="idCliente" class="form-select" required>
-              <% for (Cliente c : listaClientes) { %>
-                <option value="<%=c.getIdCliente()%>" <%= c.getIdCliente() == s.getIdCliente() ? "selected" : "" %>><%=c.getRazonSocial()%></option>
-              <% } %>
-            </select>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Capacidad solicitada (Gbps)</label>
-            <input type="number" name="capacidad" class="form-control" min="1" step="0.01" value="<%=capacidadTexto%>" required>
-          </div>
-
-          <div class="row g-2 mb-3">
+        <div class="modal-body">
+          <div class="row g-3">
             <div class="col-6">
-              <label class="form-label small fw-semibold">Origen</label>
+              <label class="form-label">Estado</label>
+              <select name="estado" class="form-select">
+                <% for (String estado : SolicitudesServlet.estadosPermitidos(s.getEstado())) { %>
+                  <option value="<%=estado%>" <%=estado.equals(s.getEstado()) ? "selected" : ""%>><%=estado%></option>
+                <% } %>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Cliente</label>
+              <select name="idCliente" class="form-select" required>
+                <% for (Cliente c : listaClientes) { %>
+                  <option value="<%=c.getIdCliente()%>" <%=c.getIdCliente() == s.getIdCliente() ? "selected" : ""%>><%=Html.esc(c.getRazonSocial())%></option>
+                <% } %>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Segmento</label>
+              <% if (segmentoBloqueado) { %>
+                <input type="hidden" name="idSegmento" value="<%=idSegmentoActual%>">
+              <% } %>
+              <select <%=segmentoBloqueado ? "disabled" : "name=\"idSegmento\""%> class="form-select">
+                <option value="0">Sin asignar</option>
+                <% for (Segmento seg : listaSegmentos) { %>
+                  <option value="<%=seg.getIdSegmento()%>" <%=seg.getIdSegmento() == idSegmentoActual ? "selected" : ""%>>
+                    SEG-<%=String.format("%03d", seg.getIdSegmento())%> · <%=Html.esc(seg.getNombreOrigen())%> ⇄ <%=Html.esc(seg.getNombreDestino())%> · <%=seg.getCapacidadReservada().stripTrailingZeros().toPlainString()%> Gbps reservados
+                  </option>
+                <% } %>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Capacidad (Gbps)</label>
+              <input type="number" name="capacidad" class="form-control" min="1" step="0.01"
+                     value="<%=BigDecimal.valueOf(s.getCapacidad()).stripTrailingZeros().toPlainString()%>" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Duración (meses)</label>
+              <input type="number" name="duracionMeses" class="form-control" min="1" max="120" value="<%=s.getDuracionMeses()%>" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label">Origen</label>
               <input type="text" name="origen" class="form-control" maxlength="100" value="<%=Html.esc(s.getOrigen())%>" required>
             </div>
             <div class="col-6">
-              <label class="form-label small fw-semibold">Destino</label>
+              <label class="form-label">Destino</label>
               <input type="text" name="destino" class="form-control" maxlength="100" value="<%=Html.esc(s.getDestino())%>" required>
             </div>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Estado</label>
-            <select name="estado" class="form-select">
-              <% for (String estado : SolicitudesServlet.estadosPermitidos(s.getEstado())) { %>
-                <option value="<%=estado%>" <%= estado.equals(s.getEstado()) ? "selected" : "" %>><%=estado%></option>
-              <% } %>
-            </select>
-            <small class="text-muted">Solo aparecen los estados a los que puede pasar desde el actual.</small>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Segmento</label>
-            <% if (segmentoBloqueado) { %>
-              <%-- un select deshabilitado no se envia, por eso va el valor en un campo oculto --%>
-              <input type="hidden" name="idSegmento" value="<%=idSegmentoActual%>">
-            <% } %>
-            <select <%= segmentoBloqueado ? "" : "name=\"idSegmento\"" %> class="form-select" <%= segmentoBloqueado ? "disabled" : "" %>>
-              <option value="0">No asignado</option>
-              <% for (Segmento seg : listaSegmentos) { %>
-                <option value="<%=seg.getIdSegmento()%>" <%= seg.getIdSegmento() == idSegmentoActual ? "selected" : "" %>>
-                  SEG-<%=String.format("%03d", seg.getIdSegmento())%> (<%=seg.getNombreOrigen()%> - <%=seg.getNombreDestino()%>) - reservado: <%=seg.getCapacidadReservada().stripTrailingZeros().toPlainString()%> Gbps
-                </option>
-              <% } %>
-            </select>
-            <% if (s.getEstado().equals("Registrado")) { %>
-              <small class="text-muted">El segmento se asigna a partir de "En evaluación".</small>
-            <% } %>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Duración (meses)</label>
-            <input type="number" name="duracionMeses" class="form-control" min="1" max="120" value="<%=s.getDuracionMeses()%>" required>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Observaciones</label>
-            <textarea name="observaciones" class="form-control" rows="2" maxlength="255"><%=Html.esc(s.getObservaciones())%></textarea>
+            <div class="col-12">
+              <label class="form-label">Observaciones</label>
+              <textarea name="observaciones" class="form-control" rows="2" maxlength="255"><%=Html.esc(s.getObservaciones())%></textarea>
+            </div>
           </div>
         </div>
-
-        <div class="modal-footer border-top-0 d-flex justify-content-between pt-0 px-4 pb-4">
-          <button type="button" class="btn btn-outline-danger px-3"
-                  data-bs-toggle="modal" data-bs-target="#borrarSolicitud<%=id%>">
-            <i class="bi bi-trash me-1"></i> Eliminar Solicitud
-          </button>
-          <div class="d-flex gap-2">
-            <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Cancelar</button>
-            <button type="submit" class="btn btn-primary px-4">Guardar</button>
-          </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
         </div>
       </form>
-
     </div>
   </div>
 </div>
 
+<%-- Eliminar --%>
 <div class="modal fade" id="borrarSolicitud<%=id%>" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-header border-bottom py-3 px-4">
-        <h5 class="modal-title fw-bold m-0">Eliminar solicitud</h5>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Eliminar solicitud</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
-      <div class="modal-body p-4">
-        ¿Estás seguro de que deseas eliminar la <b>Solicitud <%=id%></b>?
+      <div class="modal-body">
+        ¿Seguro que deseas eliminar la <b>Solicitud <%=id%></b>?
       </div>
-      <div class="modal-footer border-top-0 pt-0 px-4 pb-4">
-        <button type="button" class="btn btn-outline-secondary px-3" data-bs-toggle="modal" data-bs-target="#editarSolicitud<%=id%>">Volver</button>
-        <a href="<%=request.getContextPath()%>/SolicitudesServlet?action=borrar&id=<%=id%>" class="btn btn-danger px-3">Sí, eliminar</a>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+        <a href="<%=ctx%>/SolicitudesServlet?action=borrar&id=<%=id%>" class="btn btn-danger">Sí, eliminar</a>
       </div>
     </div>
   </div>
 </div>
-<%   }
-   } %>
+<% } %>
+<% } %>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>

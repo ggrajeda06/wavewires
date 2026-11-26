@@ -52,27 +52,12 @@ public class MantenimientoServlet extends HttpServlet {
 
         switch (action) {
             case "lista":
-                // incidencias que esperan un correctivo + historial de mantenimientos (RF31)
                 request.setAttribute("listaPendientes", incidenciaDao.listarIncidenciasPendientes());
                 request.setAttribute("lista", mantenimientoDao.listarMantenimientos());
                 request.setAttribute("listaLandings", landingStationDao.listarLandingStations());
                 request.setAttribute("listaSegmentos", segmentoDao.listarSegmentos());
+                request.setAttribute("listaIncidencias", incidenciaDao.listarIncidencias(false));
                 view = request.getRequestDispatcher("/WEB-INF/views/Maintenance/Mantenimiento.jsp");
-                view.forward(request, response);
-                break;
-
-            case "servicios":
-                int idLandingConsulta = numero(request.getParameter("idLandingStation"));
-                int idSegmentoConsulta = numero(request.getParameter("idSegmento"));
-                if (idLandingConsulta > 0 && idSegmentoConsulta > 0) {
-                    request.setAttribute("error", "Elige una landing o un segmento, no los dos.");
-                    idLandingConsulta = 0;
-                    idSegmentoConsulta = 0;
-                }
-                request.setAttribute("listaLandings", landingStationDao.listarLandingStations());
-                request.setAttribute("listaSegmentos", segmentoDao.listarSegmentos());
-                request.setAttribute("listaServicios", serviciosDeInfraestructura(idLandingConsulta, idSegmentoConsulta));
-                view = request.getRequestDispatcher("/WEB-INF/views/Maintenance/serviciosAfectados.jsp");
                 view.forward(request, response);
                 break;
 

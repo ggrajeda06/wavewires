@@ -38,12 +38,14 @@ public class ClienteServlet extends HttpServlet {
         switch (action) {
             case "lista":
                 String buscar = request.getParameter("buscar");
+                ArrayList<Cliente> todos = clienteDao.listarClientes();
                 ArrayList<Cliente> clientes = new ArrayList<>();
-                for (Cliente c : clienteDao.listarClientes()) {
+                for (Cliente c : todos) {
                     if (Listas.coincide(buscar, c.getIdentificador(), c.getRazonSocial(), c.getRuc(), c.getCorreo())) {
                         clientes.add(c);
                     }
                 }
+                request.setAttribute("todosClientes", todos);
                 request.setAttribute("listaClientes", clientes);
                 request.setAttribute("listaServicios", servicioDao.listarServicios());
                 view = request.getRequestDispatcher("/WEB-INF/views/CapacityPlanner/clientes.jsp");
@@ -95,7 +97,7 @@ public class ClienteServlet extends HttpServlet {
         } else if (!ruc.matches("[0-9]{11}")) {
             error = "ruc";
         } else if (!correo.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
-            // correo con la forma algo@algo.algo
+            // correo talq algo@algo.algo
             error = "correo";
         } else if (clienteDao.existeRuc(ruc, action.equals("crear") ? 0 : idCliente)) {
             error = "rucRepetido";
