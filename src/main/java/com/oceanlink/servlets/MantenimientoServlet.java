@@ -221,7 +221,12 @@ public class MantenimientoServlet extends HttpServlet {
                 actual.setNombre(texto(request.getParameter("nombreId")));
                 actual.setDescripcion(texto(request.getParameter("descripcion")));
                 String estadoEdit = texto(request.getParameter("estado"));
-                String actividades = texto(request.getParameter("actividades"));
+                String[] cajas = request.getParameterValues("actividades");
+                ArrayList<String> llenas = new ArrayList<>();
+                if (cajas != null) {
+                    for (String c : cajas) { if (!c.isBlank()) llenas.add(c.trim()); }
+                }
+                String actividades = String.join("\n", llenas);
 
                 // mientras esta Pendiente se puede cambiar todo; despues solo nombre, descripcion, estado y actividades
                 if (estadoAnterior.equals("Pendiente")) {
